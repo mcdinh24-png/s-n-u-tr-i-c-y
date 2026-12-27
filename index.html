@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<!-- Đọc GHI_CHU.md trước khi sửa hoặc thêm cơ chế -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sân đấu trái cây</title>
+<meta name="claude:search" content="Đấu trường La Mã 3D rộng lớn có thanh máu, số sát thương, quầy hàng của dưa leo tím, bầu trời sáng, chiều tối và đêm, đuốc lửa bập bùng, với hai nhân vật trái cây tròn mũm mĩm, bạn vàng do người chơi điều khiển và bạn tím làm bia tập. Đi bằng phím WASD, giữ Shift để chạy (đủ 1 giây thì thả ra vẫn chạy), bấm Space 2 lần để lộn, nhảy bằng Space, đấm bằng chuột trái, giữ chuột phải và kéo để xoay góc nhìn. Có chế độ khóa chuột cho góc nhìn thứ nhất và thứ ba. Có tiếng động và nhạc nền.">
+<link rel="stylesheet" href="css/chung.css">
+<link rel="stylesheet" href="css/hud.css">
+<link rel="stylesheet" href="css/cuahang.css">
+<link rel="stylesheet" href="css/vongvukhi.css">
+<link rel="stylesheet" href="css/sinhton.css">
+<link rel="stylesheet" href="css/ruong.css">
+<link rel="stylesheet" href="css/caidat.css">
+<link rel="stylesheet" href="css/manhinhcho.css">
+<link rel="stylesheet" href="css/dautruong.css">
+<link rel="stylesheet" href="css/khodo.css">
+<link rel="stylesheet" href="css/khung.css">
+<link rel="stylesheet" href="css/loren.css">
+<link rel="stylesheet" href="css/anhud.css">
+<link rel="stylesheet" href="css/kynang.css">
+<link rel="stylesheet" href="css/phuthuy.css">
+<link rel="stylesheet" href="css/detu.css">
+<link rel="stylesheet" href="css/huanluyen.css">
+<link rel="stylesheet" href="css/ngu.css">
+<link rel="stylesheet" href="css/voluong.css">
+<link rel="stylesheet" href="css/camung.css">
+<link rel="stylesheet" href="css/buudien.css">
+<link rel="stylesheet" href="css/taofx.css">
+<link rel="stylesheet" href="css/taikhoan.css">
+<link rel="stylesheet" href="css/dauban.css">
+</head>
+<body>
+<canvas id="canh"></canvas>
+<div id="lopMau"></div>
+<div id="nhacChuot" hidden>Bấm vào màn hình để chơi</div>
+<button id="nhacShop" hidden>Bấm E để vào cửa hàng</button>
+<button id="nhacRen" hidden></button>
+<div id="bangRen" hidden><div><h2>Xưởng rèn Ông Dưa Hấu</h2><div id="dsRen"></div><p class="trong">Còn vũ khí xịn khác đang rèn, bạn quay lại sau nhé!</p><button id="dongRen">Đóng</button></div></div>
+<div id="tien"></div>
+<div id="tam" hidden></div>
+<div id="cuaHang" hidden><div><h2>Cửa hàng Dưa Leo</h2><div id="dsHang"></div><button id="dongShop">Đóng</button></div>
+<div id="benTui"><h2>Đồ của bạn</h2><div id="tuiShop" class="luoi9"></div><div id="tuiNhanh" class="luoi9"></div><div id="oBan"><div id="dsBan" class="luoi9"></div><span id="tongBan"></span></div><div id="nganHang"><h3>Gửi tiền (chết không mất)</h3><p id="soGui"></p><input id="soTienGui" type="number" min="1" placeholder="Số xu"><button id="nutGui">Gửi</button><button id="nutGuiHet">Gửi hết</button><button id="nutRut">Rút</button><small>Tiền gửi phải đợi cửa hàng sang ngày mới mới rút được</small></div></div>
+</div>
+<button id="nhacPhep" hidden></button>
+<div id="bangPhep" hidden><div><h2>Tiệm Phù thủy Dâu Tây</h2><div id="hangPhuThuy"></div><button id="dongPhep">Đóng</button></div></div>
+<button id="nhacGia" hidden>Bấm E chọn vũ khí</button>
+<div id="bangGia" hidden><div><h2>Giá vũ khí</h2><div id="dsGia"></div><button id="dongGia">Đóng</button></div></div>
+<button id="nhacRuong" hidden></button>
+<div id="bangRuong" hidden><div><h2>Rương</h2><div id="oRuong"></div><div id="oTui" class="luoi9"></div><div id="oTuiNhanh" class="luoi9"></div><button id="dongRuong">Đóng</button></div></div>
+<div id="khoDo" hidden><div><h2>Kho đồ</h2><h3>Trang bị</h3><div id="khuNV"><div id="oGiap"><div class="oDo oGiap" title="Ô giáp: Mũ"><span>Mũ</span></div><div class="oDo oGiap" title="Ô giáp: Áo"><span>Áo</span></div><div class="oDo oGiap" title="Ô giáp: Quần"><span>Quần</span></div><div class="oDo oGiap" title="Ô giáp: Giày"><span>Giày</span></div></div><img id="anhNV" alt="Nhân vật"><div id="oTrang"></div></div><h3>Vật phẩm (vòng ngoài)</h3><div id="oPhu"></div><h3>Balo</h3><div id="oChua"></div><div id="oNhanh"></div><button id="dongKho">Đóng</button></div></div>
+<div id="vongVK" hidden><div class="tron"></div><p>Rê chuột để chọn, thả R để lấy ra · chuột trái để dùng</p></div>
+<div id="chonCheDo"><h1>Sân đấu trái cây</h1><nav><button id="sinhTon">Đấu trường</button><button id="thaoTruong">Thao trường</button><button id="moCaiDat">Cài đặt</button></nav></div>
+<div id="bangMan" hidden><span id="thongTin"></span></div>
+<div id="thua" class="phu" hidden><h2>Bạn đã gục</h2><button id="choiLai">Chơi lại</button></div>
+<button id="nhacCong" hidden></button>
+<button id="nhacHLV" hidden>Bấm E gặp huấn luyện viên</button>
+<p id="demHLV" hidden></p>
+<div id="bangHLV" hidden><div><h2>Huấn luyện viên Thanh Long</h2><div id="dsHLV"></div>
+<button id="goiHLV">Triệu hồi</button> <button id="donHLV">Dọn hết quái</button> <button id="dongHLV">Đóng</button></div></div>
+<button id="nutCaiDat" aria-label="Cài đặt">⚙</button>
+<div id="bangCaiDat" hidden>
+  <h2>Cài đặt</h2>
+  <button id="doiGocNhin"></button>
+  <label hidden><select id="gocNhin"><option value="cao">Thứ ba</option><option value="nhat">Thứ nhất</option></select></label>
+  <label>Góc nhìn xa/gần <input id="doXa" type="range" min="0.4" max="2.5" step="0.05" value="1"></label>
+  <label><input id="doBong" type="checkbox" checked> Bóng đổ</label>
+  <label><input id="khoaChuot" type="checkbox" checked> Khóa chuột</label>
+  <label>Nhạc nền <input id="amNhac" type="range" min="0" max="1" step="0.05" value="0.5"></label>
+  <label>Tiếng động <input id="amDong" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+  <button id="dongCaiDat">Đóng</button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/loi/data.js"></script>
+<script src="js/thegioi/boicanh.js"></script>
+<script src="js/thegioi/bienhieu.js"></script>
+<script src="js/thegioi/vatlieu.js"></script>
+<script src="js/thegioi/duoc.js"></script>
+<script src="js/thegioi/congra.js"></script>
+<script src="js/thegioi/dautruong.js"></script>
+<script src="js/thegioi/lua.js"></script>
+<script src="js/thegioi/chaulua.js"></script>
+<script src="js/thegioi/trangtri.js"></script>
+<script src="js/nhanvat/thanqua.js"></script>
+<script src="js/nhanvat/nhanvat.js"></script>
+<script src="js/dieukhien/camera.js"></script>
+<script src="js/dieukhien/dieukhien.js"></script>
+<script src="js/nhanvat/dichuyen.js"></script>
+<script src="js/nhanvat/hoatanh.js"></script>
+<script src="js/dieukhien/caidat.js"></script>
+<script src="js/nhanvat/lon.js"></script>
+<script src="js/nhanvat/chay.js"></script>
+<script src="js/dieukhien/luucaidat.js"></script>
+<script src="js/thegioi/bautroi.js"></script>
+<script src="js/chiendau/mau.js"></script>
+<script src="js/chiendau/dongbang.js"></script>
+<script src="js/giaodien/giaodienmau.js"></script>
+<script src="js/chiendau/trangthai.js"></script>
+<script src="js/vukhi/chung.js"></script>
+<script src="js/vukhi/kiem.js"></script>
+<script src="js/vukhi/giao.js"></script>
+<script src="js/vukhi/cung.js"></script>
+<script src="js/chiendau/dondanh.js"></script>
+<script src="js/chiendau/daylui.js"></script>
+<script src="js/chiendau/tinhdon.js"></script>
+<script src="js/chiendau/dothu.js"></script>
+<script src="js/nhanvat/tuthe.js"></script>
+<script src="js/chiendau/vatchan.js"></script>
+<script src="js/chiendau/tamxa.js"></script>
+<script src="js/chiendau/bia.js"></script>
+<script src="js/vukhi/dorot.js"></script>
+<script src="js/vukhi/anhvukhi.js"></script>
+<script src="js/vukhi/songdao.js"></script>
+<script src="js/vukhi/khoandao.js"></script>
+<script src="js/vukhi/lucnhan.js"></script>
+<script src="js/vukhi/sukuna/ngontay.js"></script>
+<script src="js/giaodien/vongvukhi.js"></script>
+<script src="js/kho/luukho.js"></script>
+<script src="js/kho/ondo.js"></script>
+<script src="js/kho/trangbi.js"></script>
+<script src="js/giap/anhsat.js"></script>
+<script src="js/giap/giap.js"></script>
+<script src="js/kho/giavukhi.js"></script>
+<script src="js/giaodien/anhnhanvat.js"></script>
+<script src="js/kho/keotha.js"></script>
+<script src="js/kho/ruong.js"></script>
+<script src="js/vatpham/binhmau.js"></script>
+<script src="js/vatpham/hinhbinh.js"></script>
+<script src="js/vatpham/camvatpham.js"></script>
+<script src="js/vatpham/vuno.js"></script>
+<script src="js/vatpham/bom.js"></script>
+<script src="js/vukhi/hinhqucau.js"></script>
+<script src="js/vukhi/kynanglucnhan.js"></script>
+<script src="js/vukhi/hacthiem.js"></script>
+<script src="js/vukhi/hutuc.js"></script>
+<script src="js/vukhi/voluong/thongso.js"></script>
+<script src="js/vukhi/voluong/hinhmodau.js"></script>
+<script src="js/vukhi/voluong/hinhkhonggian.js"></script>
+<script src="js/vukhi/voluong/matnuoc.js"></script>
+<script src="js/vukhi/voluong/bong.js"></script>
+<script src="js/vukhi/voluong/chieu.js"></script>
+<script src="js/cuahang/quayhang.js"></script>
+<script src="js/cuahang/cuahang.js"></script>
+<script src="js/cuahang/giaodiencuahang.js"></script>
+<script src="js/kho/giaodienruong.js"></script>
+<script src="js/cuahang/tuiban.js"></script>
+<script src="js/cuahang/nganhang.js"></script>
+<script src="js/giaodien/bangcaidat.js"></script>
+<script src="js/dieukhien/khoachuot.js"></script>
+<script src="js/quai/thongso.js"></script>
+<script src="js/quai/goblin.js"></script>
+<script src="js/quai/goblin/dulieu.js"></script>
+<script src="js/quai/goblin/giap.js"></script>
+<script src="js/quai/goblin/hinh.js"></script>
+<script src="js/quai/goblin/hoatanh.js"></script>
+<script src="js/quai/quai.js"></script>
+<script src="js/quai/doihinh.js"></script>
+<script src="js/quai/xuathien.js"></script>
+<script src="js/quai/goblinskill.js"></script>
+<script src="js/kho/matdo.js"></script>
+<script src="js/sinhton/man.js"></script>
+<script src="js/giaodien/manhinhcho.js"></script>
+<script src="js/taikhoan/cauhinh.js"></script>
+<script src="js/taikhoan/may.js"></script>
+<script src="js/taikhoan/giaodien.js"></script>
+<script src="js/loren/chitiet.js"></script>
+<script src="js/loren/xuongren.js"></script>
+<script src="js/loren/giaodienren.js"></script>
+<script src="js/giaodien/anhud.js"></script>
+<script src="js/phuthuy/dophep.js"></script>
+<script src="js/phuthuy/nhaphuthuy.js"></script>
+<script src="js/phuthuy/tiemphuthuy.js"></script>
+<script src="js/phuthuy/giaodienphuthuy.js"></script>
+<script src="js/detu/hinhtao.js"></script>
+<script src="js/detu/detu.js"></script>
+<script src="js/detu/trangbide.js"></script>
+<script src="js/thegioi/giuongrom.js"></script>
+<script src="js/giaodien/ngu.js"></script>
+<script src="js/chiendau/xettrung.js"></script>
+<script src="js/chiendau/khongchien.js"></script>
+<script src="js/vukhi/dichchuyen.js"></script>
+<script src="js/vukhi/sukuna/o.js"></script>
+<script src="js/vukhi/sukuna/chuluc.js"></script>
+<script src="js/nhanvat/chiso.js"></script>
+<script src="js/vukhi/sukuna/giai.js"></script>
+<script src="js/vukhi/sukuna/vetcat.js"></script>
+<script src="js/vukhi/sukuna/khonggian.js"></script>
+<script src="js/vukhi/sukuna/tram.js"></script>
+<script src="js/vukhi/sukuna/thieudot.js"></script>
+<script src="js/vukhi/sukuna/taofx.js"></script>
+<script src="js/vukhi/sukuna/tao.js"></script>
+<script src="js/vukhi/sukuna/mieu/dulieu.js"></script>
+<script src="js/vukhi/sukuna/mieu/hinh.js"></script>
+<script src="js/vukhi/sukuna/lanhdia.js"></script>
+<script src="js/vukhi/sukuna/mahoraga/dulieu.js"></script>
+<script src="js/vukhi/sukuna/mahoraga/hoatanh.js"></script>
+<script src="js/vukhi/sukuna/mahoraga/hieuung.js"></script>
+<script src="js/vukhi/sukuna/mahoraga/chiso.js"></script>
+<script src="js/vukhi/sukuna/mahoraga/trieuhoi.js"></script>
+<script src="js/vukhi/vohahan.js"></script>
+<script src="js/mohinh/so.js"></script>
+<script src="js/mohinh/goblinnu/dulieu.js"></script>
+<script src="js/mohinh/goblinnu/hinh.js"></script>
+<script src="js/mohinh/maldraven/dulieu.js"></script>
+<script src="js/mohinh/aurencast/dulieu.js"></script>
+<script src="js/mohinh/kybinh/dulieu.js"></script>
+<script src="js/mohinh/astravyne/dulieu.js"></script>
+<script src="js/mohinh/ivorae/dulieu.js"></script>
+<script src="js/mohinh/ravenyth/dulieu.js"></script>
+<script src="js/mohinh/pyraxion/dulieu.js"></script>
+<script src="js/mohinh/harvester/dulieu.js"></script>
+<script src="js/mohinh/fenwillow/dulieu.js"></script>
+<script src="js/mohinh/pigman/dulieu.js"></script>
+<script src="js/mohinh/rong/dulieu.js"></script>
+<script src="js/mohinh/lunamoth/dulieu.js"></script>
+<script src="js/mohinh/tuong.js"></script>
+<script src="js/mohinh/kuzuhamon/dulieu.js"></script>
+<script src="js/mohinh/kuzuhamon/hinh.js"></script>
+<script src="js/thaotruong/huanluyen.js"></script>
+<script src="js/buudien/hinh.js"></script>
+<script src="js/buudien/tiem.js"></script>
+<script src="js/buudien/thongtin.js"></script>
+<script src="js/quai/nguguc.js"></script>
+<script src="js/amthanh/tiengno.js"></script>
+<script src="js/amthanh/tienggoblin.js"></script>
+<script src="js/amthanh/tienggojo.js"></script>
+<script src="js/amthanh/tiengtao.js"></script>
+<script src="js/amthanh/tiengv.js"></script>
+<script src="js/amthanh/tiengkg.js"></script>
+<script src="js/amthanh/amthanh.js"></script>
+<script src="js/dauban/sanh.js"></script>
+<script src="js/dauban/ghep.js"></script>
+<script src="js/dauban/tran.js"></script>
+<script src="js/loi/main.js"></script>
+<script src="js/kho/khodo.js"></script>
+<script src="js/kho/luuphien.js"></script>
+<script src="js/dieukhien/camung.js"></script>
+</body>
+</html>
