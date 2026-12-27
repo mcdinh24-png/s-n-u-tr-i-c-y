@@ -4583,6 +4583,7 @@ GAME.taoHinhCau = function (kieu, co) {
         }
         const buoc = Math.min(Math.max(0, d - 0.7), THUONG.luc * dt);
         if (d > 0) { q.position.x += dx / d * buoc; q.position.z += dz / d * buoc; }
+        GAME.KHONG_CHE?.hut(q, c.x, c.z, cao, THUONG.luc); // đối phương ở máy kia
         if (danh) { GAME.gaySatThuong(q, Math.round(ngau(...THUONG.satNhip))); q.userData.dau = 0.3; }
       });
       return false;
@@ -5460,19 +5461,20 @@ GAME.VL_taoBong = function (nv) {
     s.haMay = true; GAME.mayNgam().datDoc(0.06); GAME.CHIEU_MANG?.gui("xu");
   };
 
-  function mo(xa) { // xa: người thi triển ở máy kia, chỉ hiện không gian, không đứng hình
+  function mo(xa, caMoDau) { // xa: người thi triển ở máy kia; caMoDau: xem cả đoạn mở (đứng hình do khongche.js lo)
     const canh = GAME.canh, cam = GAME.mayNgam().cam, h = cam.getWorldDirection(new THREE.Vector3());
     const man = GAME.VL_taoManPhu(), kg = GAME.VL_taoKhongGian(), bong = GAME.VL_taoBong(xa || nguoi);
     kg.dat(h, (xa || nguoi).position.clone().setY(0));
     kg.nhom.visible = false;
     const an = canh.children.filter(o => !o.isLight && !ds.includes(o)); // cảnh sân sẽ giấu đi
     const mq = GAME.mayNgam();
-    s = { xa: !!xa, t: xa ? GAME.VL.loe : 0, doc: mq.layDoc(), haMay: !!xa, man, kg, bong, an: an.map(o => [o, o.visible]), nv: [] };
+    s = { xa: !!xa, t: xa && !caMoDau ? GAME.VL.loe : 0, doc: mq.layDoc(), haMay: !!xa, man, kg, bong, an: an.map(o => [o, o.visible]), nv: [] };
     canh.add(man.m, kg.nhom, bong.g);
     chu.hidden = false;
     s.tat = xa ? [] : [GAME.tiengChieu?.("xu"), GAME.tiengChieu?.("xuNoi", 4.44)]; // giọng lúc mở, phần nối từ giây 4,44
     document.body.classList.add("voLuong");
-    if (!xa) document.body.classList.add("moDauXu"); // moDauXu: giấu hết giao diện // ẩn thanh máu địch (css/voluong.css)
+    if (!xa || caMoDau) document.body.classList.add("moDauXu");
+    if (!xa) GAME.CHIEU_MANG?.gui("xuMo"); // moDauXu: giấu hết giao diện // ẩn thanh máu địch (css/voluong.css)
   }
 
   function dong() {
@@ -5499,7 +5501,10 @@ GAME.VL_taoBong = function (nv) {
       if (!s) mo();
       else { s.t = Math.max(s.t, GAME.VL.moDau + GAME.VL.lau - HUT); GAME.CHIEU_MANG?.gui("xuKet"); }
     },
-    xaMo(nv) { if (s && !s.xa) return; dong(); mo(nv); },
+    xaMo(nv, caMoDau) {
+      if (s && (!s.xa || !caMoDau)) return; // mình đang mở, hoặc đã xem từ đoạn đầu rồi
+      dong(); mo(nv, caMoDau);
+    },
     xaKet() { if (s?.xa) s.t = Math.max(s.t, GAME.VL.moDau + GAME.VL.lau - HUT); },
     xaThu() { if (s?.xa) dong(); }, // bấm lại: chạy đoạn hút rồi mới đóng
     dongBang: () => !!trongMoDau(),          // đang chạy hoạt ảnh mở: cả sân đứng yên
@@ -5535,6 +5540,7 @@ GAME.VL_taoBong = function (nv) {
     s.t += dt;
     if (!s.xa) ds_.forEach(n => { if (n !== nguoi && n.userData.nguoiChoi) n.userData.khoaKyNang = true; }); // người chơi khác bị khoá skill
     loTran();
+    if (s.xa && s.t >= GAME.VL.moDau) document.body.classList.remove("moDauXu");
     if ((!s.xa && GAME.mauCua(nguoi) <= 0) || s.t >= GAME.VL.moDau + GAME.VL.lau) dong();
   };
 
@@ -12067,9 +12073,15 @@ GAME.TIENG_KG = {
     v: v => GAME.SK.lanhDiaXa.mo(nguoiXa(), v),
     vKet: () => GAME.SK.lanhDiaXa.ket(),
     vThu: () => GAME.SK.lanhDiaXa.thu(),
+    hut: v => GAME.KHONG_CHE.nhanHut(v),
+    day: v => GAME.KHONG_CHE.nhanDay(v),
+    xuMo: () => {
+      GAME.KHONG_CHE.xuMo();
+      if (GAME.MANG?.cheDo() === "solo") GAME.voLuong.xaMo(nguoiXa(), true); // đấu nhau: đối thủ xem cả đoạn mở đầu
+    },
     xu: () => GAME.voLuong.xaMo(nguoiXa()),
     xuKet: () => GAME.voLuong.xaKet(),
-    xuThu: () => GAME.voLuong.xaThu()
+    xuThu: () => { GAME.voLuong.xaThu(); GAME.KHONG_CHE.xuThu(); }
   };
 
   const theGioi = (o, l) => {
@@ -12172,6 +12184,11 @@ GAME.TIENG_KG = {
         if (x.l !== "mhr" && performance.now() - x.luc < 200) x.o.position.addScaledVector(x.toc, dt);
         dien(x, dt);
       });
+      const vo = [...ban.values()].find(x => x.l === "vo"); // Vô hạ hạn của đối thủ đẩy mình ra ngoài lớp chắn
+      if (vo && GAME.MANG?.cheDo() === "solo") {
+        const p = GAME.LN.nguoi.position, x = p.x - vo.o.position.x, z = p.z - vo.o.position.z, d = Math.hypot(x, z);
+        if (d > 0.001 && d < 1.3 && Math.abs(p.y + 0.9 - vo.o.position.y) < 1.5) { p.x += x / d * (1.3 - d); p.z += z / d * (1.3 - d); }
+      }
       if (!GAME.MHR.co()) { GAME.MHG.veSong(dt); GAME.MHG.veVet(dt); } // có Mahoraga của mình thì trieuhoi.js đã vẽ
       if (!goi || (cho -= dt) > 0) return;
       cho = 0.06;
@@ -12179,6 +12196,85 @@ GAME.TIENG_KG = {
       if (coGi || vuaGui) goi.set(ds);
       vuaGui = coGi;
     }
+  };
+})();
+
+</script>
+<script>
+// Khống chế qua mạng: hút, đẩy lùi, hất tung, Vô lượng không xứ (đứng hình, khoá chiêu)
+// Máy người tung chỉ có bản sao của đối phương nên phải báo sang máy chủ của nhân vật đó tự áp dụng
+(function () {
+  let hut = null, dung = 0, khoa = false; // hut: đang bị Thương hút; dung: giây còn đứng hình; khoa: đang dính Xứ
+  const hen = new Map(); // bản sao → lúc báo hút gần nhất
+  const gui = (k, d) => GAME.CHIEU_MANG.gui(k, d);
+  const nhan = id => GAME.MANG.timTheoId(id); // "toi" là mình, "q.." là quái (chủ phòng)
+  const chan = m => m === GAME.LN.nguoi && GAME.voHaHan?.dangBat(); // Vô hạ hạn chặn hết
+
+  GAME.KHONG_CHE = {
+    // máy người tung: Thương đang hút q (kynanglucnhan.js gọi)
+    hut(q, x, z, cao, luc) {
+      const id = GAME.MANG?.idCua(q), gio = performance.now();
+      if (!id || gio - (hen.get(q) || 0) < 80) return;
+      hen.set(q, gio);
+      gui("hut", { id, x, z, cao, luc });
+    },
+    nhanHut(v) { if (nhan(v.id)) hut = hut || new Map(); hut?.set(v.id, { ...v, con: 0.25 }); },
+    nhanDay(v) {
+      const m = nhan(v.id);
+      if (!m || chan(m)) return;
+      if (v.x || v.z) m.userData.dayLui = { x: v.x, z: v.z };
+      if (v.vy) m.userData.vy = v.vy;
+      m.userData.dau = 0.25;
+    },
+    xuMo() {
+      if (GAME.MANG?.cheDo() === "solo") { // đấu nhau: đứng hình lúc mở, mất chiêu tới khi lãnh địa tan
+        dung = GAME.VL.moDau; khoa = true;
+        GAME.LN.nguoi.userData.khoaKyNang = true;
+      } else xuQuai = true; // đánh chung: chỉ quái đứng im
+    },
+    xuThu() {
+      dung = 0; xuQuai = false;
+      if (khoa) delete GAME.LN.nguoi.userData.khoaKyNang;
+      khoa = false;
+    }
+  };
+
+  let xuQuai = false;
+  const biDong = GAME.biDong;
+  GAME.biDong = nv => biDong(nv) || (xuQuai && !!nv?.userData?.quai);
+  const heSo = GAME.heSoDi;
+  GAME.heSoDi = () => dung > 0 ? 0 : (heSo ? heSo() : 1);
+  const coThuong = GAME.dangCoThuong;
+  GAME.dangCoThuong = () => dung > 0 || coThuong();
+  ["keydown", "mousedown"].forEach(loai => addEventListener(loai, e => {
+    if (dung > 0 && e.code !== "Escape") { e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true));
+
+  const day = GAME.capNhatDayLui; // chạy ngay sau các chiêu trong mỗi khung hình
+  GAME.capNhatDayLui = (dt, ...a) => {
+    if (GAME.MANG) {
+      // đòn của mình vừa đẩy, hất bản sao: chuyển sang máy kia
+      GAME.MANG.banSao().forEach(q => {
+        const u = q.userData, v = u.dayLui, vy = u.vy > 2 ? u.vy : 0;
+        if (!v && !vy) return;
+        gui("day", { id: GAME.MANG.idCua(q), x: v?.x || 0, z: v?.z || 0, vy });
+        delete u.dayLui; if (vy) u.vy = 0;
+      });
+      dung = Math.max(0, dung - dt);
+      hut?.forEach((h, id) => { // đang bị hút: kéo dần về quả cầu, giống cách Thương hút ở máy người tung
+        const m = nhan(id);
+        if (!m || (h.con -= dt) <= 0) return hut.delete(id);
+        if (chan(m)) return;
+        const p = m.position, dx = h.x - p.x, dz = h.z - p.z, d = Math.hypot(dx, dz);
+        if (h.cao > 0.1 || p.y > 0) {
+          p.y += Math.max(-h.luc * dt, Math.min(h.luc * dt, h.cao - p.y));
+          m.userData.vy = 24 * dt;
+        }
+        const buoc = Math.min(Math.max(0, d - 0.7), h.luc * dt);
+        if (d > 0) { p.x += dx / d * buoc; p.z += dz / d * buoc; }
+      });
+    }
+    day(dt, ...a);
   };
 })();
 
@@ -12291,6 +12387,13 @@ GAME.TIENG_KG = {
       Object.assign(nguoi.userData, { laBan: true, dongDoi: !solo, mauToiDa: o.chinh.userData.mauToiDa });
       them(nguoi, 1);
       GAME.CHIEU_MANG.batDau(ban, ta, tenBan, () => nguoi);
+      const khach = che === "quai" && !chuPhong; // khách: quái trên máy mình là bản sao
+      GAME.MANG = { // cho khongche.js
+        cheDo: () => che,
+        banSao: () => solo ? [nguoi] : khach ? [...conQuai.values()] : [],
+        idCua: q => solo && q === nguoi ? "toi" : khach ? q.userData.idQuai : null,
+        timTheoId: id => id === "toi" ? o.chinh : chuPhong ? conQuai.get(id) : null
+      };
       o.chinh.position.set(chuPhong ? -6 : 6, o.chinh.position.y, 0);
       ban.child("don/" + ta).on("child_added", s => { if (!xong) satGoc(o.chinh, s.val()); });
       if (!solo && chuPhong) ban.child("quaiDon").on("child_added", s => {
