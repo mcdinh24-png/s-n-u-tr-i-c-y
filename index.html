@@ -466,6 +466,12 @@ body.camUng #oKyNang,body.camUng #oSukuna{display:none!important}
 #sanhDau button,#sanhDau input{box-sizing:border-box;width:100%;margin-bottom:12px;padding:11px;border:3px solid #7a4a14;border-radius:10px;background:#fff3c4;color:#3a1d05;font:700 17px var(--phong);text-align:center}
 #sanhDau section{border:3px solid #7a4a14;border-radius:12px;padding:6px 12px 0;margin-bottom:12px}
 #sanhDau h2{margin:6px 0 10px}
+#sanhDau [hidden]{display:none}
+#sanhDau output{display:block;margin-bottom:12px;padding:8px;border:3px dashed #7a4a14;border-radius:10px;background:#fff;font-size:30px;letter-spacing:6px;user-select:all}
+#sanhDau [role=status]{margin:0 0 12px;padding:8px;border-radius:10px;background:#3a1d05;color:#ffe27a}
+#sanhDau [role=status]:empty{display:none}
+#sanhDau button:active{transform:scale(.96)}
+#sanhDau button.chon{background:#3a1d05;color:#ffe27a}
 
 </style>
 </head>
@@ -4430,7 +4436,7 @@ GAME.taoHinhCau = function (kieu, co) {
 // Kĩ năng của Lục nhãn: thanh 5 ô F G C V B. F = Thương (quả cầu xanh hút địch), G = Hách (quả cầu đỏ đẩy nổ)
 (function () {
   // thông số chỉnh ở đây (hoi: giây hồi chiêu, tính từ lúc chiêu thật sự tung ra)
-  const THUONG = { hoi: 4, xa: 30, banKinh: 7, lau: 3.5, luc: 8, nhip: 0.25, satNhip: [40, 50], satCuoi: 14,
+  const THUONG = { hoi: 4, xa: 30, banKinh: 7, lau: 3.5, luc: 3, nhip: 0.25, satNhip: [40, 50], satCuoi: 14,
     toc: 4, chamXoay: 0.6, hePhanCam: 1.3, // đang lái: tâm ngắm chạy nhanh nhất bằng hePhanCam lần tốc độ quả cầu
     chamDi: 0.4,
     haoLai: 1.5, cao: 3.2, nang: 6 }; // lái thì hao thời gian nhanh hơn; cao: độ cao thấp nhất quả cầu lơ lửng; nang: tốc độ bốc lên // khi đang lái: tốc độ quả cầu, hệ số quay góc nhìn, hệ số đi
@@ -6043,11 +6049,28 @@ GAME.taoKhoaChuot = function (canvas, mayQuay) {
 GAME.DOT_QUAI = [ // mỗi dòng một màn
   { coVK: 0, ren: 0, mon: [100, 0, 0, 0, 0], bo: [100, 0, 0] },
   { coVK: 0.35, ren: 0, mon: [70, 25, 5, 0, 0], bo: [100, 0, 0] },
-  { coVK: 0.6, ren: 0.08, mon: [45, 30, 15, 7, 3], bo: [75, 10, 15] },
-  { coVK: 0.85, ren: 0.2, mon: [20, 30, 20, 15, 15], bo: [50, 20, 30] },
+  { coVK: 0.6, ren: 0.08, ngai: 1, mon: [45, 30, 15, 7, 3], bo: [75, 10, 15] },
+  { coVK: 0.85, ren: 0.2, ngai: 1, mon: [20, 30, 20, 15, 15], bo: [50, 20, 30] },
   { // màn 5
-    coVK: 0.85, ren: 0.2, mon: [20, 30, 20, 15, 15], bo: [50, 20, 30] }
+    ngai: 2,
+    coVK: 0.85, ren: 0.2, mon: [20, 30, 20, 15, 15], bo: [50, 20, 30] },
+  // màn 6–10
+  { coVK: 0.9, ren: 0.25, mon: [15, 25, 25, 20, 15], bo: [40, 25, 35], ngai: 2 },
+  { coVK: 0.9, ren: 0.3, mon: [10, 25, 25, 20, 20], bo: [35, 30, 35], ngai: 3 },
+  { coVK: 0.9, ren: 0.35, mon: [5, 20, 25, 25, 25], bo: [30, 35, 35], ngai: 3 },
+  { coVK: 0.9, ren: 0.4, mon: [0, 15, 25, 30, 30], bo: [25, 40, 35], ngai: 4 },
+  { coVK: 0.9, ren: 0.45, mon: [0, 10, 20, 30, 40], bo: [20, 45, 35], ngai: 5 }
 ];
+// Người heo, goblin nữ: máu, tốc độ, tầm đánh, giây nghỉ, sát thương, doRoi = dòng đồ rơi trong GAME.QUAI
+GAME.QUAI_SONG = {
+  heo: { mau: 150, toc: 4.8, tam: 3.2, nghi: 2.2, sat: [12, 18], cao: 2.2, doRoi: 4 },
+  nu: { mau: 40, toc: 7.2, tam: 3, nghi: 1.4, sat: [5, 8], cao: 1.3, doRoi: 5 }
+};
+// Số con mỗi màn (màn 1 → 10), tính trong tổng số con của màn
+GAME.SO_HEO = [0, 0, 0, 1, 1, 1, 2, 2, 3, 3];
+GAME.SO_NU = [0, 1, 1, 2, 2, 2, 3, 3, 4, 4];
+// Ngài trăng: co = cỡ, bay = độ cao, toiDa = số con được cộng dồn buff, tocToiDa = trần tăng tốc
+GAME.NGAI = { mau: 60, toc: 5, co: 2, bay: 0.9, doCao: 6, toiDa: 5, tocToiDa: 2 };
 GAME.SO_MAN = GAME.DOT_QUAI.length; // đánh hết số màn này là thắng
 GAME.TOI_DA_TREN_SAN = 12; // phần dư chờ, con nào chết thì con khác ra thế
 GAME.TOI_DA_CUNG = 3; // nhiều cung hơn thì né không nổi
@@ -6063,7 +6086,10 @@ GAME.NUOC_RUT = { he: 1.9, xa: 8, giay: 1.5, hoi: 5 };
 GAME.QUAI = [
   { do: "Tai goblin", gia: 15, mau: 0x7fb044 },
   { do: "Nanh goblin", gia: 30, mau: 0x5c9a42 },
-  { do: "Vòng đầu sỏ", gia: 65, mau: 0x4f8f4a }
+  { do: "Vòng đầu sỏ", gia: 65, mau: 0x4f8f4a },
+  { do: "Phấn ngài", gia: 80, mau: 0xa8f0d0 },
+  { do: "Nanh heo", gia: 100, mau: 0xc9785a },
+  { do: "Trâm goblin nữ", gia: 45, mau: 0x9ccf5a }
 ];
 
 </script>
@@ -6464,12 +6490,13 @@ GAME.bocDo = (d, cung) => {
 GAME.doiHinh = man => {
   const d = GAME.dotCua(man);
   let cung = 0;
-  const ds = Array.from({ length: d.so }, () => {
+  const i = Math.min(man, GAME.SO_MAN) - 1, heo = GAME.SO_HEO[i] || 0, nu = GAME.SO_NU[i] || 0;
+  const ds = Array.from({ length: d.so - heo - nu }, () => {
     const ma = GAME.bocDo(d, cung);
     if (ma.startsWith("cung")) cung++;
     return ma;
   });
-  return ds;
+  return Array(d.ngai || 0).fill("ngai").concat(tron(ds.concat(Array(heo).fill("heo"), Array(nu).fill("nu")))); // ngài ra trước để buff cả đợt
 };
 
 </script>
@@ -6710,6 +6737,129 @@ GAME.doiHinh = man => {
 
 </script>
 <script>
+// Ngài trăng: quái bay. Còn sống trên sân thì quái mạnh gấp đôi mỗi con, cộng dồn. Thông số ở GAME.NGAI (thongso.js)
+(function () {
+  let hinh;
+  const giai = (s, K) => new K(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
+  function luoi() {
+    if (!hinh) {
+      const d = GAME.DULIEU_TUONG.lunamoth;
+      hinh = new THREE.BufferGeometry();
+      hinh.setAttribute("position", new THREE.BufferAttribute(Float32Array.from(giai(d.p, Int16Array), x => x / 20000 * GAME.NGAI.co), 3));
+      hinh.setAttribute("color", new THREE.BufferAttribute(giai(d.c, Uint8Array), 3, true));
+      hinh.setIndex(new THREE.BufferAttribute(giai(d.f, Uint16Array), 1));
+      hinh.computeVertexNormals();
+    }
+    return hinh.clone();
+  }
+  function taoNgai() {
+    const n = GAME.NGAI, g = luoi(), m = new THREE.Group();
+    const than = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide }));
+    than.castShadow = true;
+    than.frustumCulled = false;
+    than.position.y = n.bay;
+    m.add(than);
+    Object.assign(m.userData, { than, goc: g.attributes.position.array.slice(), t: Math.random() * 6, mau: n.mau, mauToiDa: n.mau, giap: 0, 
+      quai: { ngai: true, do: GAME.QUAI[3].do, mau: GAME.QUAI[3].mau, cao: 1.2, co: 1, vk: "tay" } });
+    const a = Math.random() * Math.PI * 2;
+    m.position.set(30 * Math.sin(a), 0, 30 * Math.cos(a));
+    return m;
+  }
+  const tao = GAME.taoQuai;
+  GAME.taoQuai = ma => ma === "ngai" ? taoNgai() : tao(ma);
+
+  // hệ số buff: 2^số ngài còn sống (tối đa GAME.NGAI.toiDa)
+  GAME.heNgai = 1;
+  GAME.apDungNgai = nhanVat => {
+    const quai = nhanVat.filter(q => q.userData.quai && GAME.mauCua(q) > 0);
+    const he = GAME.heNgai = 2 ** Math.min(GAME.NGAI.toiDa, quai.filter(q => q.userData.quai.ngai).length);
+    quai.forEach(q => {
+      const u = q.userData, k = he / (u.he || 1);
+      if (k === 1) return;
+      u.he = he; // giữ nguyên phần trăm máu, giáp
+      u.mauToiDa *= k;
+      u.mau = Math.ceil(u.mau * k);
+      u.giap = Math.ceil((u.giap || 0) * k);
+    });
+  };
+  const trung = GAME.trungDon; // sát thương của mọi đòn quái nhân theo hệ số
+  GAME.trungDon = (ke, muc, don) => trung(ke, muc, ke.userData?.quai && ke.userData.he > 1 ? Object.assign({}, don, { sat: don.sat * ke.userData.he }) : don);
+  // tốc độ chạy và tốc độ đánh chỉ tăng tới GAME.NGAI.tocToiDa lần, hơn nữa thì quái bay xuyên sân
+  const nhanhHon = u => Math.min(GAME.NGAI.tocToiDa, u.he || 1);
+
+  const ai = GAME.aiQuai;
+  GAME.aiQuai = (m, nguoi, vatCan, dt) => {
+    const u = m.userData, k = nhanhHon(u), n = GAME.NGAI;
+    if (!u.quai.ngai) {
+      const l = u.quai, toc = l.toc, nghi = l.nghi;
+      l.toc = toc * k; l.nghi = nghi / k;
+      ai(m, nguoi, vatCan, dt);
+      l.toc = toc; l.nghi = nghi;
+      return;
+    }
+    // chỉ bay lượn trên cao, không đánh: chọn điểm ngẫu nhiên rồi bay tới
+    if (!u.dich3 || Math.hypot(u.dich3.x - m.position.x, u.dich3.z - m.position.z) < 1.5) {
+      const g = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * GAME.SAN.banKinh * 0.7;
+      u.dich3 = { x: r * Math.sin(g), z: r * Math.cos(g) };
+    }
+    const dx = u.dich3.x - m.position.x, dz = u.dich3.z - m.position.z, d = Math.hypot(dx, dz) || 1;
+    GAME.diChuyen(m, { x: dx / d, y: dz / d }, 0, n.toc * k, dt, [], null);
+  };
+
+  // vỗ cánh: phần ngoài thân xoay quanh sống lưng
+  function voCanh(u, goc) {
+    const p = u.than.geometry.attributes.position, a = p.array, g = u.goc, than = 0.09 * GAME.NGAI.co;
+    const c = Math.cos(goc), s = Math.sin(goc);
+    for (let i = 0; i < a.length; i += 3) {
+      const r = Math.abs(g[i]) - than;
+      if (r <= 0) continue;
+      a[i] = Math.sign(g[i]) * (than + r * c);
+      a[i + 1] = g[i + 1] + r * s;
+    }
+    p.needsUpdate = true;
+    u.than.geometry.computeVertexNormals();
+  }
+  const hoat = GAME.hoatAnh;
+  GAME.hoatAnh = (nv, dt, t, tatCa) => {
+    const u = nv.userData;
+    if (!u.quai?.ngai) return hoat(nv, dt, t, tatCa);
+    if (GAME.biDong?.(nv)) return; // đứng im trong Xứ
+    u.t += dt;
+    if (!u.dangRa) nv.position.y += (GAME.NGAI.doCao - nv.position.y) * Math.min(1, dt * 2); // bay vút lên và giữ độ cao
+    u.dau = Math.max(0, (u.dau || 0) - dt);
+    u.than.material.emissive.setScalar(u.dau * 1.5);
+    voCanh(u, Math.sin(u.t * 13) * 0.75);
+    u.than.position.set(0, GAME.NGAI.bay + Math.sin(u.t * 3) * 0.3, 0);
+  };
+
+  // chết: xoay tròn rơi xuống. Bọc sau khi nạp hết để không bị nguguc.js ghi đè
+  addEventListener("DOMContentLoaded", () => {
+    const xac = [], nga = GAME.ngaXuong, nhip = GAME.capNhatTen;
+    GAME.ngaXuong = (scene, q) => {
+      if (!q.userData.quai?.ngai) return nga(scene, q);
+      q.userData.than.position.y += q.position.y; q.position.y = 0; // rơi từ trên cao xuống tận đất
+      scene.add(q);
+      xac.push({ q, t: 0 });
+    };
+    GAME.capNhatTen = (dt, tatCa) => {
+      nhip(dt, tatCa);
+      for (let i = xac.length - 1; i >= 0; i--) {
+        const x = xac[i], than = x.q.userData.than;
+        x.t += dt;
+        than.position.y = Math.max(0.1, than.position.y - (1 + x.t * 4) * dt);
+        if (than.position.y > 0.1) { than.rotation.y += dt * 9; than.rotation.z += dt * 3; }
+        else { than.rotation.z = 0; voCanh(x.q.userData, 0); }
+        if (x.t < 2.2) continue;
+        x.q.parent?.remove(x.q);
+        than.geometry.dispose(); than.material.dispose();
+        xac.splice(i, 1);
+      }
+    };
+  });
+})();
+
+</script>
+<script>
 // Chết trong Đấu trường: mất hết đồ trong kho đồ và xu đang mang. Rương và tiền gửi vẫn còn
 GAME.matHetKhiChet = function () {
   const kho = GAME.KHO;
@@ -6769,7 +6919,7 @@ GAME.taoSinhTon = function (o) { // o: scene, chinh, nhanVat, vatCan, thanhMau
     choRa = 0.25;
     const q = GAME.taoQuai(hang.shift());
     o.scene.add(q);
-    o.nhanVat.push(q); o.vatCan.push(q);
+    o.nhanVat.push(q); if (!q.userData.quai.ngai) o.vatCan.push(q); // ngài bay cao, không chặn đường
     o.thanhMau.them(q, q.userData.quai.cao);
     GAME.xuatHien(o.scene, q);
   }
@@ -6785,6 +6935,7 @@ GAME.taoSinhTon = function (o) { // o: scene, chinh, nhanVat, vatCan, thanhMau
     if (!bat || GAME.dungGame) return;
     gio += dt;
     if (GAME.mauCua(o.chinh) <= 0) return thua();
+    GAME.apDungNgai(o.nhanVat);
     o.nhanVat.filter(n => n.userData.quai).forEach(q => {
       if (GAME.mauCua(q) > 0) return q.userData.dangRa || GAME.aiQuai(q, mucTieu(q), o.vatCan, dt);
       const l = q.userData.quai, vat = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), new THREE.MeshBasicMaterial({ color: l.mau }));
@@ -6813,8 +6964,8 @@ GAME.taoSinhTon = function (o) { // o: scene, chinh, nhanVat, vatCan, thanhMau
       nghi();
       if (man >= GAME.SO_MAN) GAME.baoChu(o.chinh, "Chiến thắng!");
     }
-    const dotSau = GAME.dotCua(man + 1), sau = dotSau.so; // số con đợt tới
-    hienDem(!GAME.dangDanh && man >= GAME.SO_MAN ? ["Chiến thắng", `Đã qua ${GAME.SO_MAN} màn`] : GAME.dangDanh ? [`Màn ${man}/${GAME.SO_MAN}`, `Còn ${con}/${tong} con`] : [`Màn ${man + 1}`, `${Math.ceil(cho)}s`, `${sau} con`]);
+    const dotSau = GAME.dotCua(man + 1), sau = dotSau.so + (dotSau.ngai || 0); // số con đợt tới
+    hienDem(!GAME.dangDanh && man >= GAME.SO_MAN ? ["Chiến thắng", `Đã qua ${GAME.SO_MAN} màn`] : GAME.dangDanh ? [`Màn ${man}/${GAME.SO_MAN}`, `Còn ${con}/${tong} con`, ...(GAME.heNgai > 1 ? [`Ngài: quái ×${GAME.heNgai}`] : [])] : [`Màn ${man + 1}`, `${Math.ceil(cho)}s`, `${sau} con`]);
   };
 };
 
@@ -7909,7 +8060,7 @@ GAME.cungPhe = (a, b) => !!(a.userData.deTu && (b.userData.deTu || b.userData.ng
       GAME.baoChu(nv, "+" + GAME.BINH_MAU.hoi + " máu");
     }
     const xa = q => Math.hypot(q.position.x - p.x, q.position.z - p.z);
-    const dich = o.nhanVat.filter(q => q.userData.quai && !q.userData.dangRa && GAME.mauCua(q) > 0 && xa(q) < 18).sort((x, y) => xa(x) - xa(y))[0];
+    const dich = o.nhanVat.filter(q => q.userData.quai && !q.userData.dangRa && GAME.mauCua(q) > 0 && xa(q) < 18 && (u.vuKhi?.loai === "xa" || !q.userData.quai.ngai)).sort((x, y) => xa(x) - xa(y))[0];
     const veChu = Math.hypot(chu.x - p.x, chu.z - p.z);
     if (veChu > 30) p.set(chu.x, 0, chu.z + 1.5);
     const muc = dich && veChu < 22 ? dich.position : chu;
@@ -10819,7 +10970,7 @@ GAME.DULIEU_KUZUHAMON={anh:{"chr566a01": "data:image/png;base64,iVBORw0KGgoAAAAN
 // Huấn luyện viên thanh long (thao trường): đứng yên, 10000 máu, bấm E để triệu hồi quái tập
 (function () {
   const HLV = { mau: 10000, tam: 3.2, cho: 3, toiDaMoiLoai: 10 };
-  const LOAI = [["tay", "Goblin"], ...GAME.MO_HINH.map(x => [x.ma, x.ten])]; // mã đầu chỉ dùng để chụp ảnh thẻ
+  const LOAI = [["tay", "Goblin"], ...GAME.MO_HINH.map(x => [({ lunamoth: "ngai", pigman: "heo", goblinnu: "nu" })[x.ma] || x.ma, x.ten])]; // ngài dùng con quái thật, không dùng tượng // mã đầu chỉ dùng để chụp ảnh thẻ
   GAME.biaDanh = () => {}; // huấn luyện viên không đánh trả
 
   const tao = GAME.taoSinhTon;
@@ -10926,6 +11077,7 @@ GAME.DULIEU_KUZUHAMON={anh:{"chr566a01": "data:image/png;base64,iVBORw0KGgoAAAAN
       LOAI.forEach(([ma], i) => {
         for (let k = 0; k < so[i]; k++) { // mỗi con bốc riêng vũ khí, giáp theo đúng bảng đấu trường
           if (moHinh(ma)) { datTuong(moHinh(ma)); continue; }
+          if (["ngai", "heo", "nu"].includes(ma)) { ds.push(ma); continue; }
           const do_ = GAME.bocDo(GAME.GIAP_HUAN_LUYEN, cung);
           if (do_.startsWith("cung")) cung++;
           ds.push(do_);
@@ -10964,11 +11116,12 @@ GAME.DULIEU_KUZUHAMON={anh:{"chr566a01": "data:image/png;base64,iVBORw0KGgoAAAAN
       const l = cho.find(x => x.con <= 0);
       if (l && san.length < GAME.TOI_DA_TREN_SAN) {
         const q = GAME.taoQuai(l.ds.shift());
-        o.scene.add(q); o.nhanVat.push(q); o.vatCan.push(q); san.push(q);
+        o.scene.add(q); o.nhanVat.push(q); san.push(q); if (!q.userData.quai.ngai) o.vatCan.push(q);
         o.thanhMau.them(q, q.userData.quai.cao);
         GAME.xuatHien(o.scene, q);
         if (!l.ds.length) cho.splice(cho.indexOf(l), 1);
       }
+      GAME.apDungNgai(o.nhanVat);
       san.slice().forEach(q => {
         if (GAME.mauCua(q) <= 0) return bo(q), GAME.ngaXuong(o.scene, q); // quái tập không rơi đồ
         if (!q.userData.dangRa) GAME.aiQuai(q, o.chinh, o.vatCan, dt);
@@ -11191,6 +11344,152 @@ GAME.taoBuuDien = function (scene) {
 
 </script>
 <script>
+// Người heo và goblin nữ: quái thật, cử động bằng shader (không cần xương). Chỉ số ở GAME.QUAI_SONG (thongso.js)
+(function () {
+  const giai = (s, K) => new K(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
+  const V = (x, y) => new THREE.Vector3(x, y, 0), kep = x => Math.max(0, Math.min(1, x));
+  const em = (a, b, x) => { x = kep((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+  // trọng số: tay bên -x, tay bên +x, chân -x, chân +x, phần dưới gối
+  const DANG = {
+    heo: { s: 3, lech: 0, vai: [[-0.72, 2.2], [0.72, 2.2]], hong: [[-0.39, 1.26], [0.39, 1.26]], goi: 0.66, ha: 0.85, buoc: 0.75,
+      w: (x, y) => { const tay = em(0.66, 0.9, Math.abs(x)) * em(1.4, 1.6, y), chan = em(1.38, 1.08, y) * em(0, 0.12, Math.abs(x)) * em(0.9, 0.75, Math.abs(x));
+        return [x < 0 ? tay : 0, x > 0 ? tay : 0, x < 0 ? chan : 0, x > 0 ? chan : 0]; } },
+    nu: { s: 1.15, lech: 0.14, vai: [[-0.3, 1.33], [0.02, 1.33]], hong: [[-0.26, 0.8], [-0.03, 0.8]], goi: 0.45, ha: 0, buoc: 0.45,
+      w: (x, y, loai, cum) => {
+        if (loai === "WEAPON") return [x < -0.32 ? 1 : 0, cum > 0 ? 1 : 0, 0, 0]; // gậy đi theo tay phải
+        if (loai !== "BODY" && loai !== "CLOTHES") return [0, 0, 0, 0];
+        const trong = em(0.8, 0.98, y) * em(1.5, 1.42, y), chan = em(0.82, 0.62, y), trai = x < -0.14;
+        return [em(-0.3, -0.39, x) * trong, em(0.02, 0.12, x) * trong, trai ? chan : 0, trai ? 0 : chan]; } }
+  };
+  const kho = {};
+  function trongSo(g, d, loai) {
+    const p = g.attributes.position, W = new Float32Array(p.count * 4), K = new Float32Array(p.count);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), w = d.w(x, y, loai, loai === "WEAPON" && x > 0.02 ? 1 : 0);
+      W.set(w, i * 4);
+      K[i] = (w[2] + w[3]) * em(d.goi + 0.08, d.goi - 0.08, y);
+    }
+    g.setAttribute("aW", new THREE.BufferAttribute(W, 4));
+    g.setAttribute("aK", new THREE.BufferAttribute(K, 1));
+    return g;
+  }
+  function manh(ma) { // [hình, vật liệu] gốc, dựng một lần
+    if (kho[ma]) return kho[ma];
+    if (ma === "heo") {
+      const d = GAME.DULIEU_TUONG.pigman, g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(Float32Array.from(giai(d.p, Int16Array), x => x / 20000 * 3), 3));
+      g.setAttribute("color", new THREE.BufferAttribute(giai(d.c, Uint8Array), 3, true));
+      g.setIndex(new THREE.BufferAttribute(giai(d.f, Uint16Array), 1));
+      g.computeVertexNormals();
+      return (kho[ma] = [[trongSo(g, DANG.heo), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide })]]);
+    }
+    const ten = GAME.DULIEU_GOBLIN_NU.manh.map(m => m.anh);
+    return (kho[ma] = GAME.dungGoblinNu().children.map((m, i) => [trongSo(m.geometry.clone(), DANG.nu, ten[i]), m.material]));
+  }
+  const GLSL = `attribute vec4 aW; attribute float aK; uniform vec3 vT,vP,hT,hP; uniform float goi; uniform vec4 xoayX; uniform vec2 xoayZ, gapGoi;
+  void qx(inout vec3 p,inout vec3 n,vec3 o,float a){float c=cos(a),s=sin(a);mat2 m=mat2(c,s,-s,c);vec2 q=m*(p.yz-o.yz);p.yz=o.yz+q;n.yz=m*n.yz;}
+  void qz(inout vec3 p,inout vec3 n,vec3 o,float a){float c=cos(a),s=sin(a);mat2 m=mat2(c,s,-s,c);vec2 q=m*(p.xy-o.xy);p.xy=o.xy+q;n.xy=m*n.xy;}
+  void tuThe(inout vec3 p,inout vec3 n){
+    if(aK>0.){float g=aW.z>0.?gapGoi.x:gapGoi.y; qx(p,n,vec3(0.,goi,0.),g*aK);}
+    if(aW.z>0.)qx(p,n,hT,xoayX.z*aW.z); if(aW.w>0.)qx(p,n,hP,xoayX.w*aW.w);
+    if(aW.x>0.){qz(p,n,vT,xoayZ.x*aW.x);qx(p,n,vT,xoayX.x*aW.x);}
+    if(aW.y>0.){qz(p,n,vP,xoayZ.y*aW.y);qx(p,n,vP,xoayX.y*aW.y);}
+  }\n`;
+  function gan(vl, uni) {
+    vl.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, uni);
+      sh.vertexShader = GLSL + sh.vertexShader
+        .replace("#include <beginnormal_vertex>", "vec3 objectNormal=vec3(normal); { vec3 p0=position; tuThe(p0,objectNormal); }")
+        .replace("#include <begin_vertex>", "vec3 transformed=vec3(position); { vec3 n0=vec3(0.,1.,0.); tuThe(transformed,n0); }");
+    };
+    return vl;
+  }
+  function tao(ma) {
+    const d = DANG[ma], ts = GAME.QUAI_SONG[ma], m = new THREE.Group(), than = new THREE.Group();
+    const uni = { vT: { value: V(...d.vai[0]) }, vP: { value: V(...d.vai[1]) }, hT: { value: V(...d.hong[0]) }, hP: { value: V(...d.hong[1]) },
+      goi: { value: d.goi }, xoayX: { value: new THREE.Vector4() }, xoayZ: { value: new THREE.Vector2(d.ha, -d.ha) }, gapGoi: { value: new THREE.Vector2() } };
+    const bong = gan(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), uni);
+    manh(ma).forEach(([g, vl]) => {
+      const x = new THREE.Mesh(g.clone(), gan(vl.clone(), uni));
+      x.customDepthMaterial = bong; x.castShadow = true; x.frustumCulled = false;
+      x.scale.setScalar(ma === "nu" ? d.s : 1); x.position.x = d.lech * d.s;
+      than.add(x);
+    });
+    m.add(than);
+    m.rotation.order = "YXZ";
+    const item = GAME.QUAI[ts.doRoi];
+    Object.assign(m.userData, { than, uni, mau: ts.mau, mauToiDa: ts.mau, giap: 0, cho_danh: 1,
+      quai: { kieu: ma, vk: "tay", tam: ts.tam, nghi: ts.nghi, toc: ts.toc, sat: ts.sat, cao: ts.cao, co: 1, do: item.do, mau: item.mau, gia: item.gia } });
+    const a = Math.random() * Math.PI * 2;
+    m.position.set(30 * Math.sin(a), 0, 30 * Math.cos(a));
+    return m;
+  }
+  const taoCu = GAME.taoQuai;
+  GAME.taoQuai = ma => DANG[ma] ? tao(ma) : taoCu(ma);
+
+  // thứ tự xoayX: tay -x, tay +x, chân -x, chân +x. Âm = đưa ra trước (tay, chân)
+  const hoat = GAME.hoatAnh;
+  GAME.hoatAnh = (nv, dt, t, tatCa) => {
+    const u = nv.userData, ma = u.quai?.kieu;
+    if (!ma) return hoat(nv, dt, t, tatCa);
+    if (GAME.biDong?.(nv)) return;
+    u.vy = (u.vy || 0) - 24 * dt; // rơi khi bị hất
+    nv.position.y = Math.max(0, nv.position.y + (u.dangRa ? 0 : u.vy * dt));
+    if (nv.position.y === 0) u.vy = 0;
+    const d = DANG[ma], v = u.v ? Math.hypot(u.v.x, u.v.z) : 0, di = kep(v / 4);
+    u.buoc = (u.buoc || 0) + v * dt * (ma === "heo" ? 0.9 : 1.4);
+    u.dau = Math.max(0, (u.dau || 0) - dt);
+    const s = Math.sin(u.buoc), c = Math.cos(u.buoc), tho = Math.sin(t * (ma === "heo" ? 2 : 3) + nv.id);
+    const X = u.uni.xoayX.value, Z = u.uni.xoayZ.value;
+    X.set(s * 0.5 * di + tho * 0.05, -s * 0.5 * di - tho * 0.05, s * d.buoc * di, -s * d.buoc * di);
+    u.uni.gapGoi.value.set(Math.max(0, -c) * 0.9 * di, Math.max(0, c) * 0.9 * di);
+    Z.set(d.ha - tho * 0.04, -d.ha + tho * 0.04);
+    let nghieng = 0.14 * di, vanh = 0;
+    if (u.vung !== undefined) { // 0–0.3 lấy đà, 0.3–0.45 giáng, sau đó thu về
+      const g = u.vung, len = em(0, 0.3, g), giang = em(0.3, 0.46, g), ve = 1 - em(0.55, 0.8, g);
+      if (ma === "heo") { // hai tay giơ cao rồi đập xuống
+        const x = (-2.6 * len + 2 * giang) * ve;
+        X.x = X.y = x; Z.x = d.ha * (1 - 0.6 * len * ve); Z.y = -Z.x;
+        nghieng += (-0.25 * len + 0.75 * giang) * ve;
+      } else { // vung gậy, tay dao chém theo
+        X.y = (-0.6 * len + 1.9 * giang) * ve; X.x = (-1.4 * len + 0.6 * giang) * ve;
+        vanh = (-0.5 * len + 0.9 * giang) * ve;
+        nghieng += 0.3 * giang * ve;
+      }
+    }
+    u.than.position.y = Math.abs(s) * (ma === "heo" ? 0.12 : 0.08) * di + tho * 0.015;
+    u.than.rotation.set(nghieng - u.dau * 1.2, vanh, s * (ma === "heo" ? 0.08 : 0.04) * di);
+    u.than.children.forEach(m => m.material.emissive.setScalar(u.dau * 1.5));
+  };
+
+  // chết: khuỵu gối, đổ sấp rồi chìm xuống đất
+  addEventListener("DOMContentLoaded", () => {
+    GAME.MO_HINH.find(x => x.ma === "goblinnu")?.nap(); // nạp ảnh sớm
+    const xac = [], nga = GAME.ngaXuong, nhip = GAME.capNhatTen;
+    GAME.ngaXuong = (scene, q) => {
+      if (!q.userData.quai?.kieu) return nga(scene, q);
+      scene.add(q); xac.push({ q, t: 0, y: q.position.y });
+    };
+    GAME.capNhatTen = (dt, tatCa) => {
+      nhip(dt, tatCa);
+      for (let i = xac.length - 1; i >= 0; i--) {
+        const x = xac[i], u = x.q.userData, t = x.t += dt, do_ = em(0.2, 0.8, t);
+        u.uni.gapGoi.value.setScalar(1.1 * em(0, 0.3, t));
+        u.uni.xoayX.value.set(-1.2 * do_, -0.9 * do_, -0.3 * do_, -0.1 * do_);
+        u.than.rotation.x = do_ * Math.PI / 2;
+        x.q.position.y = x.y * (1 - do_) + do_ * 0.35 - em(2.2, 3.2, t) * 1.3;
+        u.than.children.forEach(m => m.material.emissive.setScalar(0));
+        if (t < 3.2) continue;
+        x.q.parent?.remove(x.q);
+        u.than.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); });
+        xac.splice(i, 1);
+      }
+    };
+  });
+})();
+
+</script>
+<script>
 // Tiếng bom nổ: cắt đoạn nổ đầu hiệu ứng Tường Đá Hàn Gắn (ondinhcao.html)
 GAME.TIENG_NO = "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tDqlhpR47DtZ0622SBWSs9q/2UFtR6SI+eYqTEFNRTMuMTAwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqoAgwKKAxAsEHhQBBhIELBAcIGkjTiyjyCaRE40osw8CFCRQkCAxBMYEgIFFAYgWQJrRv/7UsToAAwc+VGHmE8BeApp9MMJ0Z2eLxE404so8yz/////2ElaYZn//kqqqr//5BJWmGIfb+1VVXXJVVaRVVVD///7TTZQrTTVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//tSxOaAi8CjQ4ekacE4lWUkZI2IVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+1LE1QPMxJB2AxjJSAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==";
 
@@ -11395,7 +11694,7 @@ GAME.TIENG_KG = {
   const hoat = GAME.hoatAnh;
   GAME.hoatAnh = (nv, dt, t, tatCa) => {
     const u = nv.userData;
-    if (C && dt > 0 && C.currentTime > keuSau && u.quai && nguoi && !u.dangRa && GAME.mauCua(nv) > 0 && nv.position.distanceTo(nguoi.position) < 25) {
+    if (C && dt > 0 && C.currentTime > keuSau && u.quai && !u.quai.ngai && nguoi && !u.dangRa && GAME.mauCua(nv) > 0 && nv.position.distanceTo(nguoi.position) < 25) {
       keuSau = C.currentTime + 2 + Math.random() * 2.5;
       phat("gam");
     }
@@ -11449,19 +11748,38 @@ GAME.TIENG_KG = {
   const sanh = document.createElement("div");
   sanh.id = "sanhDau"; sanh.hidden = true;
   sanh.innerHTML = `<div>
-    <section><h2>Giải đấu</h2><p>Solo với người lạ đang online</p><button data-v="tim">Tìm đối thủ</button></section>
-    <section><h2>Tạo phòng</h2><button data-v="solo">Đấu với bạn</button><button data-v="chung">Cùng bạn đánh quái</button>
-    <input maxlength="5" placeholder="Mã phòng bạn gửi"><button data-v="nhan">Vào phòng</button></section>
-    <button data-v="quai">Đánh quái một mình</button>
-    <button data-v="dong">Quay lại</button>
-    <p role="status"></p></div>`;
+    <p role="status"></p>
+    <div data-t="chinh"><h2>Đấu trường</h2>
+      <button data-v="tim">Tìm đối thủ</button><button data-v="quai">Đánh quái</button><button data-v="phong">Tạo phòng</button>
+      <button data-v="dong">Quay lại</button></div>
+    <div data-t="phong" hidden><h2>Tạo phòng</h2>
+      <section><button data-v="solo">1 vs 1</button><button data-v="chung">2 vs quái</button>
+      <output hidden></output><button data-v="chep" hidden>Sao chép mã</button></section>
+      <section><h2>Vào phòng</h2><input maxlength="5" placeholder="Dán mã phòng"><button data-v="nhan">Vào phòng</button></section>
+      <button data-v="ve">Quay lại</button></div></div>`;
   document.body.appendChild(sanh);
-  const bao = t => { sanh.querySelector("[role=status]").textContent = t; };
+  const bao = t => { const p = sanh.querySelector("[role=status]"); if (p) p.textContent = t; };
+  const chon = v => sanh.querySelectorAll("[data-v=solo],[data-v=chung]").forEach(b => b.classList.toggle("chon", b.dataset.v === v));
+  let cham; // báo khi máy chủ không trả lời
+  const henBao = () => { clearTimeout(cham); cham = setTimeout(() => bao("Máy chủ chưa trả lời. Kiểm tra mạng và Realtime Database (đã tạo chưa, đúng địa chỉ chưa)"), 10000); };
   ["keydown", "keyup"].forEach(l => sanh.addEventListener(l, e => e.stopPropagation()));
+  const tim1 = q => sanh.querySelector(q), oMa = () => tim1("output");
+  function trang(t) { // đổi giữa trang chính và trang tạo phòng
+    sanh.querySelectorAll("[data-t]").forEach(x => { x.hidden = x.dataset.t !== t; });
+    hienMa("");
+    chon("");
+    clearTimeout(cham);
+    bao("");
+  }
+  function hienMa(ma) {
+    if (!oMa()) return; // bảng đã đổi thành bảng kết quả
+    oMa().textContent = ma;
+    oMa().hidden = tim1("[data-v=chep]").hidden = !ma;
+  }
   const vao = (...a) => { sanh.hidden = true; GAME.BATDAU(...a); };
   const quai = () => { sanh.hidden = true; GAME.DAUBAN.danhQuai(); };
   GAME.DAUBAN = {
-    moSanh() { sanh.hidden = false; bao(""); },
+    moSanh() { sanh.hidden = false; trang("chinh"); },
     ketQua(chu) {
       sanh.hidden = false;
       sanh.firstElementChild.innerHTML = `<h2>${chu}</h2><button data-v="lai">Về màn hình chờ</button>`;
@@ -11472,17 +11790,26 @@ GAME.TIENG_KG = {
     if (!v) return;
     e.target.blur();
     try {
+      if (v === "phong") return trang("phong");
+      if (v === "ve") { trang("chinh"); if (GAME.TK.dangVao()) await GAME.GHEP.huy(); return; }
+      if (v === "chep") { await navigator.clipboard.writeText(oMa().textContent); return bao("Đã sao chép mã"); }
       if (v === "lai") { await GAME.GHEP.huy(); return GAME.taiLaiTrang(); }
       if (v === "quai" || v === "dong") {
         if (GAME.TK.dangVao()) await GAME.GHEP.huy();
         return v === "quai" ? quai() : void (sanh.hidden = true);
       }
       if (!GAME.TK.daCauHinh() || !GAME.FIREBASE.databaseURL) return bao("Chưa nối Realtime Database, chỉ đánh quái được");
+      hienMa("");
       bao("Đang kết nối…");
       if (v === "tim") { bao("Đang tìm đối thủ (tối đa 30 giây)…"); await GAME.GHEP.tim(vao, () => { bao("Không có ai, vào đánh quái"); setTimeout(() => { if (!sanh.hidden) quai(); }, 1500); }); }
-      if (v === "solo" || v === "chung") { const ma = await GAME.GHEP.moi(v === "solo" ? "solo" : "quai", vao); bao("Gửi mã này cho bạn: " + ma); }
-      if (v === "nhan") await GAME.GHEP.nhan(sanh.querySelector("input").value.trim().toUpperCase(), vao);
-    } catch (err) { bao(err.message || err.code || "Có lỗi"); }
+      if (v === "solo" || v === "chung") { chon(v); henBao(); const ma = await GAME.GHEP.moi(v === "solo" ? "solo" : "quai", vao); clearTimeout(cham); hienMa(ma); bao("Gửi mã này cho bạn, đang chờ bạn vào…"); }
+      if (v === "nhan") await GAME.GHEP.nhan(tim1("input").value.trim().toUpperCase(), vao);
+    } catch (err) {
+      clearTimeout(cham);
+      chon("");
+      const loi = err.code || err.message || "Có lỗi";
+      bao(/permission.denied/i.test(loi) ? "Bị từ chối quyền: dán database.rules.json vào Rules của Realtime Database" : /network/i.test(loi) ? "Không kết nối được Firebase (link artifact không đấu online được)" : err.message || err.code);
+    }
   });
 })();
 
@@ -11629,7 +11956,7 @@ GAME.TIENG_KG = {
         q = GAME.taoQuai(v.ma);
         q.userData.idQuai = id;
         q.position.set(v.x, 0, v.z);
-        them(q, q.userData.quai.cao); o.vatCan.push(q);
+        them(q, q.userData.quai.cao); if (!q.userData.quai.ngai) o.vatCan.push(q);
         conQuai.set(id, q);
       }
       q.userData.dich = v;
