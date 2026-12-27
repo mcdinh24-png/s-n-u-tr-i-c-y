@@ -422,6 +422,11 @@ body.camUng #oKyNang,body.camUng #oSukuna{display:none!important}
 #camCan{left:calc(20px + env(safe-area-inset-left,0px));bottom:24px;width:120px;height:120px}
 #camCan i{position:absolute;left:36px;top:36px;width:44px;height:44px;border-radius:50%;background:#fff9}
 
+/* điện thoại chỉ chơi ngang: cầm dọc thì che lại và nhắc xoay */
+@media (orientation: portrait) and (pointer: coarse) {
+  body::after { content: "⟳ Xoay ngang điện thoại để chơi"; position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 24px; background: #1c0f04; color: #ffe27a; font: 700 22px sans-serif; text-align: center; }
+}
+
 </style>
 <style>
 #bangBuuDien{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(5,2,10,.7);font:14px/1.5 Arial,sans-serif;color:#f4f2ff}
@@ -7011,7 +7016,31 @@ GAME.FIREBASE = {
     document.head.appendChild(s);
   });
   const hoSo = () => db.collection("nguoiChoi").doc(auth.currentUser.uid);
+  // bảng tên → danh sách email, nhiều người được trùng tên
+  const khoaTen = ten => ten.normalize("NFC").toLowerCase();
+  const oTen = ten => db.collection("ten").doc(khoaTen(ten));
+  const dsEmail = async ten => ((await oTen(ten).get()).data() || {}).ds || [];
+  async function luuTen(ten) {
+    const u = auth.currentUser;
+    await u.updateProfile({ displayName: ten });
+    if (!(await dsEmail(ten)).includes(u.email))
+      await oTen(ten).set({ ds: firebase.firestore.FieldValue.arrayUnion(u.email) }, { merge: true });
+  }
+  // thử lần lượt từng email cùng tên, mật khẩu đúng cái nào thì vào cái đó
+  async function vaoBangTen(ten, mk) {
+    if (ten.includes("@")) return auth.signInWithEmailAndPassword(ten, mk);
+    let loi = { code: "auth/invalid-credential" };
+    for (const email of /^[\p{L}\p{N} _-]+$/u.test(ten) ? await dsEmail(ten) : []) {
+      try { return await auth.signInWithEmailAndPassword(email, mk); } catch (e) {
+        if (!/invalid-credential|wrong-password|user-not-found/.test(e.code)) throw e;
+        loi = e;
+      }
+    }
+    throw loi;
+  }
   GAME.TK = {
+    luuTen,
+    ten: () => auth?.currentUser?.displayName || "",
     daCauHinh: () => !!GAME.FIREBASE.apiKey,
     khoiDong(nghe) {
       return cho || (cho = (async () => {
@@ -7021,8 +7050,8 @@ GAME.FIREBASE = {
         auth.onAuthStateChanged(nghe);
       })().catch(e => { cho = null; throw e; }));
     },
-    dangKy: (email, mk) => auth.createUserWithEmailAndPassword(email, mk),
-    dangNhap: (email, mk) => auth.signInWithEmailAndPassword(email, mk),
+    dangKy: async (email, mk, ten) => { await auth.createUserWithEmailAndPassword(email, mk); await luuTen(ten); },
+    dangNhap: vaoBangTen,
     quenMatKhau: email => auth.sendPasswordResetEmail(email),
     dangXuat: () => auth.signOut(),
     dangVao: () => !!(auth && auth.currentUser),
@@ -7039,11 +7068,14 @@ GAME.FIREBASE = {
   const khung = document.createElement("div");
   khung.id = "khungTaiKhoan";
   khung.innerHTML = `<h3>Tài khoản</h3>
-    <div data-o="ngoai"><input type="email" placeholder="Email" autocomplete="username">
-      <input type="password" placeholder="Mật khẩu (từ 6 ký tự)" autocomplete="current-password">
+    <div data-o="ngoai">
+      <input data-n="ten" maxlength="60" placeholder="Tên đăng nhập" autocomplete="username">
+      <input data-n="email" type="email" placeholder="Email" autocomplete="email" hidden>
+      <input data-n="mk" type="password" placeholder="Mật khẩu (từ 6 ký tự)" autocomplete="current-password">
       <button data-lam="dangNhap">Đăng nhập</button><button data-lam="dangKy">Tạo tài khoản</button>
       <button data-lam="quenMatKhau">Quên mật khẩu</button></div>
-    <div data-o="trong" hidden><p></p><button data-lam="dangXuat">Đăng xuất</button></div>
+    <div data-o="trong" hidden><p></p><input data-n="tenMoi" maxlength="20" placeholder="Tên đăng nhập">
+      <button data-lam="datTen">Lưu tên</button><button data-lam="dangXuat">Đăng xuất</button></div>
     <small role="status"></small>`;
   bang.insertBefore(khung, document.getElementById("dongCaiDat"));
   const tim = s => khung.querySelector(s), bao = t => { tim("small").textContent = t; };
@@ -7053,7 +7085,7 @@ GAME.FIREBASE = {
 
   const LOI = {
     "auth/invalid-email": "Email không hợp lệ", "auth/email-already-in-use": "Email này đã có tài khoản",
-    "auth/weak-password": "Mật khẩu cần từ 6 ký tự", "auth/invalid-credential": "Sai email hoặc mật khẩu",
+    "auth/weak-password": "Mật khẩu cần từ 6 ký tự", "auth/invalid-credential": "Sai tên hoặc mật khẩu",
     "auth/network-request-failed": "Không nối được Firebase", "auth/too-many-requests": "Thử quá nhiều lần, đợi một lát",
     "auth/unauthorized-domain": "Trang này chưa được phép trong Firebase",
     "auth/operation-not-allowed": "Chưa bật đăng nhập Email trong Firebase",
@@ -7067,6 +7099,7 @@ GAME.FIREBASE = {
     tim('[data-o="ngoai"]').hidden = !!u; tim('[data-o="trong"]').hidden = !u;
     if (!u) return bao("");
     tim("p").textContent = u.email;
+    tim("[data-n=tenMoi]").value = u.displayName || "";
     try {
       const da = await GAME.TK.docCaiDat();
       if (da) GAME.apDungCaiDat(da); else await GAME.TK.luuCaiDat(GAME.layCaiDat());
@@ -7087,14 +7120,27 @@ GAME.FIREBASE = {
     if (!lam) return;
     e.target.blur();
     if (!GAME.TK.daCauHinh()) return bao("Game chưa được nối Firebase");
-    const email = tim("[type=email]").value.trim(), mk = tim("[type=password]").value;
-    if (lam !== "dangXuat" && !email) return bao("Nhập email trước");
+    const o = n => tim(`[data-n=${n}]`), ten = o("ten").value.trim(), email = o("email").value.trim(), mk = o("mk").value;
+    const tenOk = t => /^[\p{L}\p{N} _-]{2,20}$/u.test(t), loiTen = "Tên từ 2 đến 20 chữ, số, không có ký tự lạ";
+    if (lam === "dangKy" && o("email").hidden) { // bấm lần đầu: hiện thêm ô email
+      o("email").hidden = false;
+      return bao("Điền tên, email, mật khẩu rồi bấm Tạo tài khoản");
+    }
+    if (lam === "quenMatKhau" && o("email").hidden) { o("email").hidden = false; return bao("Nhập email rồi bấm lại Quên mật khẩu"); }
+    if (lam === "dangKy" && !tenOk(ten)) return bao(loiTen);
+    if (lam === "datTen" && !tenOk(o("tenMoi").value.trim())) return bao(loiTen);
+    if ((lam === "dangKy" || lam === "quenMatKhau") && !email) return bao("Nhập email trước");
+    if (lam === "dangNhap" && !ten) return bao("Nhập tên trước");
     bao("Đang xử lý…");
     try {
       await khoiDong();
-      await GAME.TK[lam](email, mk);
-      tim("[type=password]").value = "";
+      if (lam === "dangNhap") await GAME.TK.dangNhap(ten, mk);
+      else if (lam === "dangKy") await GAME.TK.dangKy(email, mk, ten);
+      else if (lam === "datTen") await GAME.TK.luuTen(o("tenMoi").value.trim());
+      else await GAME.TK[lam](email);
+      o("mk").value = "";
       if (lam === "quenMatKhau") bao("Đã gửi thư đặt lại mật khẩu (nếu email có tài khoản)");
+      if (lam === "datTen" || lam === "dangKy") { o("tenMoi").value = GAME.TK.ten(); bao("Đã lưu tên"); }
     } catch (err) { loi(err); }
   });
   if (GAME.TK.daCauHinh()) khoiDong().catch(loi); // nhớ đăng nhập lần trước
@@ -11921,19 +11967,28 @@ GAME.TIENG_KG = {
     if (document.pointerLockElement) document.exitPointerLock();
     GAME.DAUBAN.ketQua(chu);
   }
-  const theo = (nv, v, k) => { // kéo bản sao về đúng chỗ và diễn đòn đánh
+  const theo = (nv, v, k, dt) => { // kéo bản sao về đúng chỗ và diễn đòn đánh
+    const d = nv.userData, x = nv.position.x, z = nv.position.z;
     nv.position.lerp(new THREE.Vector3(v.x, v.y || 0, v.z), k);
-    const d = nv.userData;
+    if (dt) d.v = { x: (nv.position.x - x) / dt, z: (nv.position.z - z) / dt }; // để chân bước khi di chuyển
     nv.rotation.y = v.r;
     d.mauToiDa = v.max; d.mau = v.mau;
-    if (v.don >= 0 && d.don === undefined) { d.don = 0; d.chuoi = v.chuoi; d.trung = 99; }
+    if (d.laBan) { // người chơi kia: vũ khí đang cầm và cú lộn
+      if ((v.vk || "") !== (d.vuKhi?.ma || "") && (!v.vk || GAME.VU_KHI[v.vk])) GAME.camVuKhi(nv, v.vk || null);
+      if (v.lon >= 0 && !d.dangLon) d.lon = { t: v.lon, di: 0, huong: v.r };
+      else if (d.lon) d.lon.t += dt;
+      d.dangLon = v.lon >= 0;
+    }
+    // chỉ diễn khi bên kia bắt đầu đòn mới, không lặp lại đòn cũ
+    if (v.don >= 0 && (!(d.donTruoc >= 0) || v.don < d.donTruoc || v.chuoi !== d.chuoiTruoc)) { d.don = 0; d.chuoi = v.chuoi; d.trung = 99; }
+    d.donTruoc = v.don; d.chuoiTruoc = v.chuoi;
   };
   const chup = nv => ({ x: nv.position.x, y: nv.position.y, z: nv.position.z, r: nv.rotation.y, mau: GAME.mauCua(nv),
-    max: nv.userData.mauToiDa, don: nv.userData.don ?? -1, chuoi: nv.userData.chuoi || 0 });
+    max: nv.userData.mauToiDa, don: nv.userData.don ?? -1, vk: nv.userData.vuKhi?.ma || "", lon: nv.userData.lon?.t ?? -1, chuoi: nv.userData.chuoi || 0 });
   function buoc(dt) {
     const c = o.chinh, k = Math.min(1, dt * 12);
-    if (dich) theo(nguoi, dich, k);
-    if (!chuPhong) conQuai.forEach(q => q.userData.dich && theo(q, q.userData.dich, k));
+    if (dich) theo(nguoi, dich, k, dt);
+    if (!chuPhong) conQuai.forEach(q => q.userData.dich && theo(q, q.userData.dich, k, dt));
     if ((gui -= dt) > 0 || xong) return;
     gui = 0.1;
     toi.set(chup(c));
@@ -12281,6 +12336,10 @@ GAME.TIENG_KG = {
   const canvas = document.getElementById("canh");
   GAME.TUY_CHON.khoaChuot = true; GAME.daKhoa = () => true; // ngắm bằng tâm giữa màn hình
   document.body.classList.add("camUng");
+  // máy hỗ trợ (Android) thì chạm lần đầu sẽ vào toàn màn hình và khoá ngang
+  addEventListener("touchend", () => {
+    document.documentElement.requestFullscreen?.().then(() => screen.orientation.lock?.("landscape")).catch(() => {});
+  }, { once: true });
   const goc = document.body.appendChild(Object.assign(document.createElement("div"), { id: "camUng" }));
   const phim = (code, xuong) => dispatchEvent(new KeyboardEvent(xuong ? "keydown" : "keyup",
     { code, key: code.startsWith("Shift") ? "Shift" : code === "Space" ? " " : code.slice(-1).toLowerCase(), bubbles: true }));
