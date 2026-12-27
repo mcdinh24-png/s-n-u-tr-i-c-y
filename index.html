@@ -7038,7 +7038,11 @@ GAME.FIREBASE = {
     }
     throw loi;
   }
+  // không có email thì tạo địa chỉ giả (tên miền dành riêng, không ai nhận được thư)
+  const DUOI_AO = "@nguoichoi.example.com";
+  const emailAo = () => "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + DUOI_AO;
   GAME.TK = {
+    DUOI_AO,
     luuTen,
     ten: () => auth?.currentUser?.displayName || "",
     daCauHinh: () => !!GAME.FIREBASE.apiKey,
@@ -7050,7 +7054,7 @@ GAME.FIREBASE = {
         auth.onAuthStateChanged(nghe);
       })().catch(e => { cho = null; throw e; }));
     },
-    dangKy: async (email, mk, ten) => { await auth.createUserWithEmailAndPassword(email, mk); await luuTen(ten); },
+    dangKy: async (email, mk, ten) => { await auth.createUserWithEmailAndPassword(email || emailAo(), mk); await luuTen(ten); },
     dangNhap: vaoBangTen,
     quenMatKhau: email => auth.sendPasswordResetEmail(email),
     dangXuat: () => auth.signOut(),
@@ -7070,7 +7074,7 @@ GAME.FIREBASE = {
   khung.innerHTML = `<h3>Tài khoản</h3>
     <div data-o="ngoai">
       <input data-n="ten" maxlength="60" placeholder="Tên đăng nhập" autocomplete="username">
-      <input data-n="email" type="email" placeholder="Email" autocomplete="email" hidden>
+      <input data-n="email" type="email" placeholder="Email (không bắt buộc)" autocomplete="email" hidden>
       <input data-n="mk" type="password" placeholder="Mật khẩu (từ 6 ký tự)" autocomplete="current-password">
       <button data-lam="dangNhap">Đăng nhập</button><button data-lam="dangKy">Tạo tài khoản</button>
       <button data-lam="quenMatKhau">Quên mật khẩu</button></div>
@@ -7098,7 +7102,7 @@ GAME.FIREBASE = {
     dongBoXong = false; clearTimeout(hen);
     tim('[data-o="ngoai"]').hidden = !!u; tim('[data-o="trong"]').hidden = !u;
     if (!u) return bao("");
-    tim("p").textContent = u.email;
+    tim("p").textContent = u.email.endsWith(GAME.TK.DUOI_AO) ? u.displayName || "" : u.email;
     tim("[data-n=tenMoi]").value = u.displayName || "";
     try {
       const da = await GAME.TK.docCaiDat();
@@ -7124,12 +7128,12 @@ GAME.FIREBASE = {
     const tenOk = t => /^[\p{L}\p{N} _-]{2,20}$/u.test(t), loiTen = "Tên từ 2 đến 20 chữ, số, không có ký tự lạ";
     if (lam === "dangKy" && o("email").hidden) { // bấm lần đầu: hiện thêm ô email
       o("email").hidden = false;
-      return bao("Điền tên, email, mật khẩu rồi bấm Tạo tài khoản");
+      return bao("Điền tên, mật khẩu rồi bấm Tạo tài khoản. Không có email thì quên mật khẩu sẽ không lấy lại được");
     }
     if (lam === "quenMatKhau" && o("email").hidden) { o("email").hidden = false; return bao("Nhập email rồi bấm lại Quên mật khẩu"); }
     if (lam === "dangKy" && !tenOk(ten)) return bao(loiTen);
     if (lam === "datTen" && !tenOk(o("tenMoi").value.trim())) return bao(loiTen);
-    if ((lam === "dangKy" || lam === "quenMatKhau") && !email) return bao("Nhập email trước");
+    if (lam === "quenMatKhau" && !email) return bao("Nhập email trước");
     if (lam === "dangNhap" && !ten) return bao("Nhập tên trước");
     bao("Đang xử lý…");
     try {
