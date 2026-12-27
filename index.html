@@ -464,6 +464,8 @@ body.camUng #oKyNang,body.camUng #oSukuna{display:none!important}
 #sanhDau[hidden]{display:none}
 #sanhDau>div{width:min(380px,90%);max-height:92%;overflow:auto;padding:22px;border:5px solid #7a4a14;border-radius:16px;background:linear-gradient(#ffe27a,#f0b429);color:#3a1d05;text-align:center;font-weight:700}
 #sanhDau button,#sanhDau input{box-sizing:border-box;width:100%;margin-bottom:12px;padding:11px;border:3px solid #7a4a14;border-radius:10px;background:#fff3c4;color:#3a1d05;font:700 17px var(--phong);text-align:center}
+#sanhDau section{border:3px solid #7a4a14;border-radius:12px;padding:6px 12px 0;margin-bottom:12px}
+#sanhDau h2{margin:6px 0 10px}
 
 </style>
 </head>
@@ -6841,7 +6843,7 @@ GAME.FIREBASE = {
   apiKey: "AIzaSyDiQGyOdjEOLudpCXwADe2O8So7FTDFjEY",
   authDomain: "san-dau-trai-cay.firebaseapp.com",
   projectId: "san-dau-trai-cay",
-  databaseURL: "", // Realtime Database: cần cho đấu bạn
+  databaseURL: "https://san-dau-trai-cay-default-rtdb.asia-southeast1.firebasedatabase.app", // Realtime Database: cần cho đấu bạn
   appId: "1:200131070063:web:bae6d885f2fb5072cbe59a"
 };
 
@@ -11446,16 +11448,15 @@ GAME.TIENG_KG = {
 (function () {
   const sanh = document.createElement("div");
   sanh.id = "sanhDau"; sanh.hidden = true;
-  sanh.innerHTML = `<div><h2>Tìm bạn đấu</h2>
-    <button data-v="tim">Tìm người đang online</button>
-    <button data-v="moi">Mời bạn (tạo mã phòng)</button>
-    <input maxlength="5" placeholder="Mã phòng bạn gửi">
-    <button data-v="nhan">Vào phòng</button>
-    <button data-v="quai">Đánh quái</button>
+  sanh.innerHTML = `<div>
+    <section><h2>Giải đấu</h2><p>Solo với người lạ đang online</p><button data-v="tim">Tìm đối thủ</button></section>
+    <section><h2>Tạo phòng</h2><button data-v="solo">Đấu với bạn</button><button data-v="chung">Cùng bạn đánh quái</button>
+    <input maxlength="5" placeholder="Mã phòng bạn gửi"><button data-v="nhan">Vào phòng</button></section>
+    <button data-v="quai">Đánh quái một mình</button>
     <button data-v="dong">Quay lại</button>
     <p role="status"></p></div>`;
   document.body.appendChild(sanh);
-  const bao = t => { sanh.querySelector("p").textContent = t; };
+  const bao = t => { sanh.querySelector("[role=status]").textContent = t; };
   ["keydown", "keyup"].forEach(l => sanh.addEventListener(l, e => e.stopPropagation()));
   const vao = (...a) => { sanh.hidden = true; GAME.BATDAU(...a); };
   const quai = () => { sanh.hidden = true; GAME.DAUBAN.danhQuai(); };
@@ -11479,7 +11480,7 @@ GAME.TIENG_KG = {
       if (!GAME.TK.daCauHinh() || !GAME.FIREBASE.databaseURL) return bao("Chưa nối Realtime Database, chỉ đánh quái được");
       bao("Đang kết nối…");
       if (v === "tim") { bao("Đang tìm đối thủ (tối đa 30 giây)…"); await GAME.GHEP.tim(vao, () => { bao("Không có ai, vào đánh quái"); setTimeout(() => { if (!sanh.hidden) quai(); }, 1500); }); }
-      if (v === "moi") { const ma = await GAME.GHEP.moi(vao); bao("Gửi mã này cho bạn: " + ma); }
+      if (v === "solo" || v === "chung") { const ma = await GAME.GHEP.moi(v === "solo" ? "solo" : "quai", vao); bao("Gửi mã này cho bạn: " + ma); }
       if (v === "nhan") await GAME.GHEP.nhan(sanh.querySelector("input").value.trim().toUpperCase(), vao);
     } catch (err) { bao(err.message || err.code || "Có lỗi"); }
   });
@@ -11506,32 +11507,33 @@ GAME.TIENG_KG = {
     if (ma) await goc().ref("phong/" + ma).remove();
     nghe = ma = dangCho = null;
   }
-  async function taoPhong(vao) {
+  async function taoPhong(che, vao) {
     ma = taoMa();
     const p = goc().ref("phong/" + ma);
-    await p.set({ chu: uid });
+    await p.set({ chu: uid, che });
     p.onDisconnect().remove();
     nghe = p.child("khach");
-    nghe.on("value", s => { if (s.val()) { clearTimeout(hen); nghe.off(); dangCho = null; vao(ma, uid, s.val()); } });
+    nghe.on("value", s => { if (s.val()) { clearTimeout(hen); nghe.off(); dangCho = null; vao(ma, uid, s.val(), che); } });
     return ma;
   }
   async function vaoPhong(maNhap, vao) {
     const p = goc().ref("phong/" + maNhap), chu = (await p.child("chu").once("value")).val();
     if (!chu || chu === uid) return false;
+    const che = (await p.child("che").once("value")).val();
     const kq = await p.child("khach").transaction(k => k ? undefined : uid);
     if (!kq.committed) return false;
     ma = maNhap;
     p.child("nguoi/" + uid).onDisconnect().remove();
-    vao(ma, uid, chu);
+    vao(ma, uid, chu, che);
     return true;
   }
   GAME.GHEP = {
     huy,
-    async moi(vao) { await san(); await huy(); return taoPhong(vao); },
+    async moi(che, vao) { await san(); await huy(); return taoPhong(che, vao); },
     async nhan(maNhap, vao) { await san(); await huy(); if (!await vaoPhong(maNhap, vao)) throw { message: "Phòng không có hoặc đã đủ người" }; },
     async tim(vao, khongCo) {
       await san(); await huy();
-      const m = await taoPhong(vao);
+      const m = await taoPhong("solo", vao);
       let doi;
       await goc().ref("cho").transaction(c => {
         doi = null;
@@ -11552,24 +11554,39 @@ GAME.TIENG_KG = {
 
 </script>
 <script>
-// Trận đấu 1 chọi 1: hiện đối thủ, gửi vị trí và sát thương
+// Trận có 2 người: đấu nhau ("solo") hoặc cùng đánh quái ("quai")
 (function () {
-  let o, doi, toi, ta, ban, dich, gui = 0, xong = false;
+  let o, nguoi, che, chuPhong, toi, ta, tenBan, ban, dich, gui = 0, xong = false, soId = 0;
+  const conQuai = new Map(); // id -> quái (chủ phòng: quái thật, khách: bản sao)
   const taoGoc = GAME.taoSinhTon;
-  GAME.taoSinhTon = function (oo) { // bọc chế độ cũ để thêm phần đấu bạn
+  GAME.taoSinhTon = function (oo) {
     o = oo;
     const capNhat = taoGoc(oo);
     GAME.DAUBAN.danhQuai = document.getElementById("sinhTon").onclick;
     document.getElementById("sinhTon").onclick = () => GAME.DAUBAN.moSanh();
-    return dt => { capNhat(dt); if (doi) buoc(dt); };
+    return dt => { capNhat(dt); if (nguoi) buoc(dt); };
   };
+  const quaiGoc = GAME.taoQuai;
+  GAME.taoQuai = ma => { const q = quaiGoc(ma); q.userData.maGui = ma; return q; };
   const biaGoc = GAME.biaDanh;
-  GAME.biaDanh = (bia, ...a) => { if (!bia.userData.doiThu) biaGoc(bia, ...a); };
+  GAME.biaDanh = (bia, ...a) => { if (!bia.userData.laBan) biaGoc(bia, ...a); };
+  const pheGoc = GAME.cungPhe;
+  const cungDoi = (a, b) => a.userData.dongDoi && (b.userData.nguoiChoi || b.userData.deTu);
+  GAME.cungPhe = (a, b) => !!(cungDoi(a, b) || cungDoi(b, a)) || pheGoc(a, b);
+  const aiGoc = GAME.aiQuai; // quái đuổi người gần hơn
+  GAME.aiQuai = (q, muc, ...a) => aiGoc(q, nguoi && che === "quai" && GAME.mauCua(nguoi) > 0 &&
+    nguoi.position.distanceTo(q.position) < muc.position.distanceTo(q.position) ? nguoi : muc, ...a);
   const satGoc = GAME.gaySatThuong;
   GAME.gaySatThuong = (nv, so, chiMang) => {
-    if (nv === doi && !xong) ban.child("don/" + ta).push(so);
+    if (!xong && nv === nguoi) ban.child("don/" + tenBan).push(so);
+    else if (!xong && nguoi && !chuPhong && nv.userData.idQuai) ban.child("quaiDon").push({ id: nv.userData.idQuai, so });
     satGoc(nv, so, chiMang);
   };
+  function them(nv, cao) { o.scene.add(nv); o.nhanVat.push(nv); o.thanhMau.them(nv, cao); }
+  function bo(nv) {
+    o.scene.remove(nv); o.thanhMau.bo(nv);
+    [o.nhanVat, o.vatCan].forEach(ds => { const i = ds.indexOf(nv); if (i >= 0) ds.splice(i, 1); });
+  }
   function ketThuc(chu) {
     if (xong) return;
     xong = true;
@@ -11577,45 +11594,76 @@ GAME.TIENG_KG = {
     if (document.pointerLockElement) document.exitPointerLock();
     GAME.DAUBAN.ketQua(chu);
   }
+  const theo = (nv, v, k) => { // kéo bản sao về đúng chỗ và diễn đòn đánh
+    nv.position.lerp(new THREE.Vector3(v.x, v.y || 0, v.z), k);
+    const d = nv.userData;
+    nv.rotation.y = v.r;
+    d.mauToiDa = v.max; d.mau = v.mau;
+    if (v.don >= 0 && d.don === undefined) { d.don = 0; d.chuoi = v.chuoi; d.trung = 99; }
+  };
+  const chup = nv => ({ x: nv.position.x, y: nv.position.y, z: nv.position.z, r: nv.rotation.y, mau: GAME.mauCua(nv),
+    max: nv.userData.mauToiDa, don: nv.userData.don ?? -1, chuoi: nv.userData.chuoi || 0 });
   function buoc(dt) {
-    const c = o.chinh, u = c.userData;
-    if (dich) {
-      const k = Math.min(1, dt * 12);
-      doi.position.lerp(new THREE.Vector3(dich.x, dich.y, dich.z), k);
-      doi.rotation.y = dich.r;
-    }
+    const c = o.chinh, k = Math.min(1, dt * 12);
+    if (dich) theo(nguoi, dich, k);
+    if (!chuPhong) conQuai.forEach(q => q.userData.dich && theo(q, q.userData.dich, k));
     if ((gui -= dt) > 0 || xong) return;
-    gui = 0.08;
-    toi.set({ x: c.position.x, y: c.position.y, z: c.position.z, r: c.rotation.y, mau: GAME.mauCua(c), max: u.mauToiDa,
-      don: u.don ?? -1, chuoi: u.chuoi || 0 });
-    if (GAME.mauCua(c) <= 0) ketThuc("Bạn đã thua");
+    gui = 0.1;
+    toi.set(chup(c));
+    if (che === "quai" && chuPhong) {
+      const ds = {};
+      o.nhanVat.filter(n => n.userData.quai).forEach(q => {
+        const id = q.userData.idQuai || (q.userData.idQuai = "q" + ++soId);
+        conQuai.set(id, q);
+        ds[id] = Object.assign(chup(q), { ma: q.userData.maGui });
+      });
+      ban.child("quai").set(ds);
+    }
+    if (GAME.mauCua(c) <= 0) ketThuc(che === "solo" ? "Bạn đã thua" : "Bạn đã gục");
   }
-  GAME.BATDAU = function (ma, uid, uidBan) {
-    ta = uidBan; // đòn mình đánh ghi vào hộp của đối thủ
+  function nhanQuai(ds) {
+    conQuai.forEach((q, id) => { if (!ds[id]) { bo(q); conQuai.delete(id); GAME.ngaXuong(o.scene, q); } });
+    Object.entries(ds).forEach(([id, v]) => {
+      let q = conQuai.get(id);
+      if (!q) {
+        q = GAME.taoQuai(v.ma);
+        q.userData.idQuai = id;
+        q.position.set(v.x, 0, v.z);
+        them(q, q.userData.quai.cao); o.vatCan.push(q);
+        conQuai.set(id, q);
+      }
+      q.userData.dich = v;
+    });
+  }
+  GAME.BATDAU = function (ma, uid, uidBan, cheDo) {
+    che = cheDo; ta = uid; tenBan = uidBan;
     ban = firebase.database().ref("phong/" + ma);
     toi = ban.child("nguoi/" + uid);
-    GAME.roiManCho();
-    o.nhanVat.filter(n => n !== o.chinh && !n.userData.deTu).forEach(n => {
-      o.scene.remove(n); o.thanhMau.bo(n);
-      [o.nhanVat, o.vatCan].forEach(ds => { const i = ds.indexOf(n); if (i >= 0) ds.splice(i, 1); });
-    });
-    doi = GAME.taoNhanVat({ ...GAME.NHAN_VAT.find(n => n.nguoiChoi), ten: "Đối thủ", mau: 0x2f8cff, nguoiChoi: false });
-    doi.userData.doiThu = true;
-    doi.userData.mauToiDa = o.chinh.userData.mauToiDa;
-    o.scene.add(doi); o.nhanVat.push(doi);
-    o.thanhMau.them(doi, 1);
-    const chu = ban.parent && uid < uidBan ? -6 : 6; // hai người đứng hai đầu
-    o.chinh.position.set(chu, o.chinh.position.y, 0);
-    ban.child("don/" + uid).on("child_added", s => { if (!xong) satGoc(o.chinh, s.val()); });
-    let daThay = false;
-    ban.child("nguoi/" + uidBan).on("value", s => {
-      const v = s.val();
-      if (!v) { if (daThay) ketThuc("Đối thủ đã thoát, bạn thắng"); return; }
-      daThay = true; dich = v;
-      const d = doi.userData;
-      d.mauToiDa = v.max; d.mau = v.mau;
-      if (v.don >= 0 && d.don === undefined) { d.don = 0; d.chuoi = v.chuoi; d.trung = 99; }
-      if (v.mau <= 0) ketThuc("Bạn đã thắng!");
+    ban.child("chu").once("value").then(s => {
+      chuPhong = s.val() === uid;
+      if (che === "quai" && chuPhong) GAME.DAUBAN.danhQuai();
+      else {
+        GAME.roiManCho();
+        o.nhanVat.filter(n => n !== o.chinh && !n.userData.deTu).forEach(bo);
+      }
+      const solo = che === "solo";
+      nguoi = GAME.taoNhanVat({ ...GAME.NHAN_VAT.find(n => n.nguoiChoi), ten: solo ? "Đối thủ" : "Đồng đội", mau: solo ? 0x2f8cff : 0x45c46a, nguoiChoi: false });
+      Object.assign(nguoi.userData, { laBan: true, dongDoi: !solo, mauToiDa: o.chinh.userData.mauToiDa });
+      them(nguoi, 1);
+      o.chinh.position.set(chuPhong ? -6 : 6, o.chinh.position.y, 0);
+      ban.child("don/" + ta).on("child_added", s => { if (!xong) satGoc(o.chinh, s.val()); });
+      if (!solo && chuPhong) ban.child("quaiDon").on("child_added", s => {
+        const q = conQuai.get(s.val().id);
+        if (q) satGoc(q, s.val().so);
+      });
+      if (!solo && !chuPhong) ban.child("quai").on("value", s => { if (!xong) nhanQuai(s.val() || {}); });
+      let daThay = false;
+      ban.child("nguoi/" + tenBan).on("value", s => {
+        const v = s.val();
+        if (!v) { if (daThay) ketThuc(solo ? "Đối thủ đã thoát, bạn thắng" : "Đồng đội đã thoát"); return; }
+        daThay = true; dich = v;
+        if (v.mau <= 0 && solo) ketThuc("Bạn đã thắng!");
+      });
     });
   };
 })();
