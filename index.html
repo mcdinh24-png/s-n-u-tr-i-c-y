@@ -4255,6 +4255,7 @@ GAME.taoRuong = function (scene) {
     let dx = n.dich.x - p.x, dz = n.dich.z - p.z;
     const d = Math.hypot(dx, dz) || 1, xa = Math.max(3, Math.min(ts.xa, d));
     const o = GAME.hinhBom(), t = 0.5 + xa / 28;
+    o.userData.chieu = "bom";
     o.position.set(p.x, p.y + 1.5, p.z);
     nguoi.parent.add(o);
     const vong = new THREE.Mesh(new THREE.RingGeometry(ts.banKinh - 0.15, ts.banKinh, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, depthWrite: false }));
@@ -5453,20 +5454,25 @@ GAME.VL_taoBong = function (nv) {
   chu.id = "chuVoLuong";
   chu.hidden = true;
   document.body.appendChild(chu);
-  const trongMoDau = () => s && s.t < GAME.VL.moDau;
+  const trongMoDau = () => s && !s.xa && s.t < GAME.VL.moDau;
+  const loTran = () => { // hết đoạn mở: hạ máy quay, báo máy kia cùng hiện lãnh địa
+    if (s.haMay || s.t < GAME.VL.loe) return;
+    s.haMay = true; GAME.mayNgam().datDoc(0.06); GAME.CHIEU_MANG?.gui("xu");
+  };
 
-  function mo() {
+  function mo(xa) { // xa: người thi triển ở máy kia, chỉ hiện không gian, không đứng hình
     const canh = GAME.canh, cam = GAME.mayNgam().cam, h = cam.getWorldDirection(new THREE.Vector3());
-    const man = GAME.VL_taoManPhu(), kg = GAME.VL_taoKhongGian(), bong = GAME.VL_taoBong(nguoi);
-    kg.dat(h, nguoi.position.clone().setY(0));
+    const man = GAME.VL_taoManPhu(), kg = GAME.VL_taoKhongGian(), bong = GAME.VL_taoBong(xa || nguoi);
+    kg.dat(h, (xa || nguoi).position.clone().setY(0));
     kg.nhom.visible = false;
     const an = canh.children.filter(o => !o.isLight && !ds.includes(o)); // cảnh sân sẽ giấu đi
     const mq = GAME.mayNgam();
-    s = { t: 0, doc: mq.layDoc(), haMay: false, man, kg, bong, an: an.map(o => [o, o.visible]), nv: [] };
+    s = { xa: !!xa, t: xa ? GAME.VL.loe : 0, doc: mq.layDoc(), haMay: !!xa, man, kg, bong, an: an.map(o => [o, o.visible]), nv: [] };
     canh.add(man.m, kg.nhom, bong.g);
     chu.hidden = false;
-    s.tat = [GAME.tiengChieu?.("xu"), GAME.tiengChieu?.("xuNoi", 4.44)]; // giọng lúc mở, phần nối từ giây 4,44
-    document.body.classList.add("voLuong", "moDauXu"); // moDauXu: giấu hết giao diện // ẩn thanh máu địch (css/voluong.css)
+    s.tat = xa ? [] : [GAME.tiengChieu?.("xu"), GAME.tiengChieu?.("xuNoi", 4.44)]; // giọng lúc mở, phần nối từ giây 4,44
+    document.body.classList.add("voLuong");
+    if (!xa) document.body.classList.add("moDauXu"); // moDauXu: giấu hết giao diện // ẩn thanh máu địch (css/voluong.css)
   }
 
   function dong() {
@@ -5475,7 +5481,8 @@ GAME.VL_taoBong = function (nv) {
     s.tat.forEach(f => f?.());
     s.an.forEach(([o, v]) => { o.visible = v; });
     s.nv.forEach(n => { n.visible = true; });
-    if (s.haMay) GAME.mayNgam().datDoc(s.doc);
+    if (s.haMay && !s.xa) GAME.mayNgam().datDoc(s.doc);
+    if (!s.xa) GAME.CHIEU_MANG?.gui("xuThu");
     canh.remove(s.man.m, s.kg.nhom, s.bong.g);
     s.man.m.geometry.dispose(); s.man.m.material.dispose();
     s.kg.huy();
@@ -5487,22 +5494,29 @@ GAME.VL_taoBong = function (nv) {
   }
 
   GAME.voLuong = {
-    bam: () => { if (!s) mo(); else s.t = Math.max(s.t, GAME.VL.moDau + GAME.VL.lau - HUT); }, // bấm lại: chạy đoạn hút rồi mới đóng
+    bam: () => {
+      if (s?.xa) dong();
+      if (!s) mo();
+      else { s.t = Math.max(s.t, GAME.VL.moDau + GAME.VL.lau - HUT); GAME.CHIEU_MANG?.gui("xuKet"); }
+    },
+    xaMo(nv) { if (s && !s.xa) return; dong(); mo(nv); },
+    xaKet() { if (s?.xa) s.t = Math.max(s.t, GAME.VL.moDau + GAME.VL.lau - HUT); },
+    xaThu() { if (s?.xa) dong(); }, // bấm lại: chạy đoạn hút rồi mới đóng
     dongBang: () => !!trongMoDau(),          // đang chạy hoạt ảnh mở: cả sân đứng yên
     chayMoDau(dt) {                          // chỉ hoạt ảnh được chạy tiếp
       s.t += dt;
-      if (!s.haMay && s.t >= GAME.VL.loe) { s.haMay = true; GAME.mayNgam().datDoc(0.06); }
+      loTran();
       if (!trongMoDau()) document.body.classList.remove("moDauXu");
     }
   }; // bấm V lần nữa để thu lãnh địa
 
   // trong lãnh địa không tương tác được với bên ngoài: E chỉ còn mở, đóng kho đồ
-  GAME.trongLanhDia = () => !!s;
+  GAME.trongLanhDia = () => !!s && !s.xa;
   ["keydown", "mousedown"].forEach(loai => addEventListener(loai, e => { // đang hoạt ảnh thì không nhận phím, chuột
     if (trongMoDau()) { e.stopImmediatePropagation(); e.preventDefault(); }
   }, true));
   addEventListener("keydown", e => {
-    if (!s || e.code !== "KeyE") return;
+    if (!s || s.xa || e.code !== "KeyE") return;
     e.stopImmediatePropagation();
     e.preventDefault();
     if (!e.repeat) GAME.eTrongLanhDia?.();
@@ -5519,9 +5533,9 @@ GAME.VL_taoBong = function (nv) {
     nguoi = ds_.find(n => n.userData.nguoiChoi);
     if (!s) return;
     s.t += dt;
-    ds_.forEach(n => { if (n !== nguoi && n.userData.nguoiChoi) n.userData.khoaKyNang = true; }); // người chơi khác bị khoá skill
-    if (!s.haMay && s.t >= GAME.VL.loe) { s.haMay = true; GAME.mayNgam().datDoc(0.06); }
-    if (GAME.mauCua(nguoi) <= 0 || s.t >= GAME.VL.moDau + GAME.VL.lau) dong();
+    if (!s.xa) ds_.forEach(n => { if (n !== nguoi && n.userData.nguoiChoi) n.userData.khoaKyNang = true; }); // người chơi khác bị khoá skill
+    loTran();
+    if ((!s.xa && GAME.mauCua(nguoi) <= 0) || s.t >= GAME.VL.moDau + GAME.VL.lau) dong();
   };
 
   // đặt hình theo máy quay: chạy sau khi máy quay cập nhật, ngay trước khi vẽ
@@ -5535,7 +5549,7 @@ GAME.VL_taoBong = function (nv) {
     s.man.u.uT.value = Math.min(t, V.moDau + 1);
     s.man.u.uChop.value = 0;
     const hut = mo_ ? 0 : Math.max(0, 1 - (V.lau - sau) / HUT);
-    if (hut > 0 && !s.vo) { s.vo = true; GAME.tiengVo?.(); } // lãnh địa bắt đầu tan
+    if (hut > 0 && !s.vo) { s.vo = true; if (!s.xa) GAME.tiengVo?.(); } // lãnh địa bắt đầu tan
     s.an.forEach(([o, v]) => { o.visible = hut > 0 && v; }); // lúc hút thì sân thật hiện phía sau
     ds.forEach(n => { // đang trong đường hầm thì giấu mọi nhân vật
       if (kin) { if (n.visible) { n.visible = false; s.nv.push(n); } }
@@ -8905,6 +8919,16 @@ GAME.vuaCao = (ke, muc) => {
   }
 
   // kieu: { lop(), goc(): các góc xoay lưỡi quanh trục bay, trung(q, h): xử lý khi trúng }
+  GAME.hinhGiai = () => { // bản hình để vẽ chiêu của người chơi kia
+    const g = new THREE.Group(), x = new THREE.Group();
+    KIEU_GIAI.lop().forEach(([geo, m, lui, co], i) => {
+      const o = new THREE.Mesh(geo, m);
+      o.position.z = -lui; o.scale.setScalar(co); o.renderOrder = 10 + i;
+      x.add(o);
+    });
+    x.rotation.z = KIEU_GIAI.goc()[0];
+    return g.add(x);
+  };
   function ban(kieu) {
     const LN = GAME.LN, nguoi = LN.nguoi;
     if (!nguoi || GAME.khoaSkill(nguoi) || !GAME.SK.coNgon() || GAME.cuaHangMo || GAME.vongMo || GAME.dungGame || GAME.voLuong?.dongBang()) return false;
@@ -8936,6 +8960,7 @@ GAME.vuaCao = (ke, muc) => {
     nghieng.add(luoiXoay);
     });
     g.add(nghieng);
+    if (kieu === KIEU_GIAI) g.userData.chieu = "giai";
     g.position.set(nguoi.position.x + n.x, nguoi.position.y + 1.2, nguoi.position.z + n.z);
     g.lookAt(g.position.x + n.x, g.position.y + n.y, g.position.z + n.z);
     g.scale.setScalar(0.4);
@@ -8986,7 +9011,7 @@ GAME.vuaCao = (ke, muc) => {
       GAME.gaySatThuong(q, GAME.CL.satGiai());
       q.userData.dau = 0.2;
       q.userData.dayLui = { x: h.n.x * 2 * GAME.DAY_LUI.ham, z: h.n.z * 2 * GAME.DAY_LUI.ham };
-      chemTrung({ x: q.position.x, y: q.position.y + 1.1, z: q.position.z }, h.n);
+      GAME.SK.chemTrung({ x: q.position.x, y: q.position.y + 1.1, z: q.position.z }, h.n);
     }
   };
   Object.assign(GAME.SK, { phong: ban, lopGiai: KIEU_GIAI.lop, chemTrung });
@@ -9324,6 +9349,7 @@ GAME.tiengCat = function () { // tiếng xẹt rồi nổ trầm, tổng hợp b
     cam.updateMatrixWorld();
     const O = cam.position;
     catDoi();
+    GAME.CHIEU_MANG?.gui("kg", { a: goc });
     const tan = Math.tan(cam.fov * Math.PI / 360);
     const trung = [];
     GAME.LN.tatCa.forEach(q => {
@@ -9378,7 +9404,20 @@ GAME.tiengCat = function () { // tiếng xẹt rồi nổ trầm, tổng hợp b
     if (ve.length) queueMicrotask(() => { for (let i = ve.length - 1; i >= 0; i--) ve[i](); });
     tim.style.opacity = t >= 0 ? Math.min(1, t / giayGong()) : Math.max(0, tim.style.opacity - dt * 1.5);
   };
-  GAME.KG = { gong, tha, huy };
+  GAME.KG = { gong, tha, huy,
+    catXa(a) { const cu = goc; goc = a; catDoi(); goc = cu; }, // máy kia chém: màn hình mình cũng bị cắt
+    dangGong() { // chỗ bàn tay đang tụ, để gửi sang máy kia
+      if (t < 0) return null;
+      const tay = GAME.LN.nguoi.userData.tay.reduce((x, y) => x.userData.goc.x < y.userData.goc.x ? x : y);
+      return { p: tay.getWorldPosition(new THREE.Vector3()), k: Math.min(1, t / giayGong()) };
+    },
+    saoXa() { // chùm sao quanh tay người ở máy kia
+      tex = tex || anhVe("sao");
+      const g = new THREE.Group();
+      for (let i = 0; i < 20; i++) g.add(new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: [0xffffff, 0xcfe4ff, 0xffd6f2, 0xbffcff][i % 4], transparent: true, depthWrite: false })));
+      return g;
+    }
+  };
 })();
 
 </script>
@@ -9742,6 +9781,7 @@ GAME.tiengCat = function () { // tiếng xẹt rồi nổ trầm, tổng hợp b
   };
   GAME.SK.dangTao = () => t >= 0 || khoa > 0; // đang gồng hoặc vừa bắn: chuột trái không đấm, không phóng Giải
 
+  GAME.hinhTao = () => muiTen();
   function ban() {
     if (!duChu()) return huy();
     GAME.CL.tru(tonTao());
@@ -9752,6 +9792,7 @@ GAME.tiengCat = function () { // tiếng xẹt rồi nổ trầm, tổng hợp b
     const n = nham.muc ? { x: nham.x, y: nham.y, z: nham.z } : { x: hx * Math.cos(doc), y: Math.sin(doc), z: hz * Math.cos(doc) };
     nv.rotation.y = Math.atan2(n.x, n.z);
     const g = muiTen();
+    g.userData.chieu = "tao";
     g.position.set(nv.position.x + n.x, nv.position.y + 1.3, nv.position.z + n.z);
     g.lookAt(g.position.x + n.x, g.position.y + n.y, g.position.z + n.z);
     GAME.canh.add(g);
@@ -9761,10 +9802,11 @@ GAME.tiengCat = function () { // tiếng xẹt rồi nổ trầm, tổng hợp b
     khoa = 0.35;
     GAME.tiengChieu?.("taoPhong");
     GAME.TAOFX?.phong(g.position, n);
+    GAME.CHIEU_MANG?.gui("taoPhong", { p: { x: g.position.x, y: g.position.y, z: g.position.z }, n: { x: n.x, y: n.y, z: n.z } });
     LN.rungLen(0.9);
   }
 
-  function dotLua(p) { // vùng lửa nằm dưới đất ngay chỗ nổ
+  function dotLua(p, ao) { // ao: chỉ là hình (chiêu của máy kia) // vùng lửa nằm dưới đất ngay chỗ nổ
     const g = new THREE.Group();
     g.position.set(p.x, 0.08, p.z);
     const anhSang = (hinh, dung) => new THREE.Mesh(hinh, new THREE.ShaderMaterial({
@@ -9790,7 +9832,7 @@ GAME.tiengCat = function () { // tiếng xẹt rồi nổ trầm, tổng hợp b
       return s;
     });
     GAME.canh.add(g);
-    chay.push({ g, nen, hat_, nong, khoi, t: 0, tat: GAME.tiengChieu?.("taoChay") });
+    chay.push({ g, nen, hat_, nong, khoi, t: 0, ao, tat: ao ? null : GAME.tiengChieu?.("taoChay") });
   }
   function chayTiep(dt) {
     for (let i = chay.length - 1; i >= 0; i--) {
@@ -9808,11 +9850,11 @@ GAME.tiengCat = function () { // tiếng xẹt rồi nổ trầm, tổng hợp b
         s.scale.set(2.5 + k * 4.5, 2.5 + k * 4.5, 1); s.renderOrder = 8;
         s.material.opacity = Math.sin(k * Math.PI) * tan;
       });
-      GAME.LN.tatCa.filter(q => GAME.LN.laDich(q) && q.position.y < 2.5 && Math.hypot(q.position.x - h.g.position.x, q.position.z - h.g.position.z) <= TAO.banKinh).forEach(q => GAME.thieuDot(q));
+      if (!h.ao) GAME.LN.tatCa.filter(q => GAME.LN.laDich(q) && q.position.y < 2.5 && Math.hypot(q.position.x - h.g.position.x, q.position.z - h.g.position.z) <= TAO.banKinh).forEach(q => GAME.thieuDot(q));
     }
   }
 
-  function noTung(p) {
+  function hinhNo(p, ao) {
     const g = new THREE.Group();
     g.position.set(p.x, Math.max(0.2, p.y), p.z);
     const cauLua = [[0xfff2b0, 0.35], [0xff7a00, 0.7], [0xd01000, 1]].map(([mau, co]) => {
@@ -9834,9 +9876,18 @@ GAME.tiengCat = function () { // tiếng xẹt rồi nổ trầm, tổng hợp b
     });
     GAME.canh.add(g);
     no.push({ g, cauLua, vong, tia, cot, t: 0 });
-    dotLua(p);
-    GAME.tiengChieu?.("taoNo");
+    dotLua(p, ao);
     GAME.TAOFX?.no(p, TAO.banKinh, GAME.LN.nguoi ? GAME.LN.nguoi.position.distanceTo(p) : 0);
+    GAME.LN.rungLen(ao ? 0.6 : 1.2);
+  }
+  GAME.hinhNoTao = p => hinhNo(p, true);
+  GAME.dienTao = g => { nhapNhay(g); bocLua(g); };
+  GAME.SK.gongTao = () => cau?.ten || null;
+
+  function noTung(p) {
+    GAME.CHIEU_MANG?.gui("taoNo", { p: { x: p.x, y: p.y, z: p.z } });
+    GAME.tiengChieu?.("taoNo");
+    hinhNo(p, false);
     GAME.LN.tatCa.filter(q => GAME.LN.laDich(q) && Math.hypot(q.position.x - p.x, q.position.y + 1.1 - p.y, q.position.z - p.z) <= TAO.banKinh).forEach(q => {
       const u = q.userData, dx = q.position.x - p.x, dz = q.position.z - p.z, d = Math.hypot(dx, dz) || 1;
       GAME.gaySatThuong(q, Math.ceil(TAO.sat + GAME.CL.them(TAO.satThem) + GAME.mauCua(q) * TAO.tiLe), true);
@@ -9845,7 +9896,6 @@ GAME.tiengCat = function () { // tiếng xẹt rồi nổ trầm, tổng hợp b
       u.dayLui = { x: dx / d * 6 * GAME.DAY_LUI.ham, z: dz / d * 6 * GAME.DAY_LUI.ham };
     });
     GAME.dungHinh = performance.now() + 90;
-    GAME.LN.rungLen(1.2);
   }
 
   document.getElementById("canh").addEventListener("mousedown", e => {
@@ -10012,7 +10062,7 @@ GAME.DULIEU_MIEU = {"co":[0.9038661847313971,0.7592476204410309,1],"manh":[{"p":
       h.o.visible = k > 0.4;
       u.dai.value = h.L * Math.min(1, p * 5); // vụt dài ra rồi mờ dần
       u.mo.value = Math.min(1, (1 - p) * 2.2);
-      if (t < LD.mo) return;
+      if (t < LD.mo || xa) return; // lãnh địa của máy kia không trừ máu ở đây
       dich.forEach(q => {
         if (h.trung.has(q) || GAME.mauCua(q) <= 0 || !chamChem(h, q)) return;
         h.trung.add(q);
@@ -10124,8 +10174,10 @@ GAME.DULIEU_MIEU = {"co":[0.9038661847313971,0.7592476204410309,1],"manh":[{"p":
     });
   }
 
-  function mo() {
-    const nv = GAME.LN.nguoi, r = nv.rotation.y;
+  let xa = null; // người thi triển ở máy kia (chỉ vẽ hình), null là của mình
+  function mo(nguoiXa, o) {
+    xa = nguoiXa || null;
+    const nv = xa || GAME.LN.nguoi, r = o ? o.r : nv.rotation.y;
     nhom = new THREE.Group();
     troi = new THREE.Mesh(new THREE.SphereGeometry(75, 32, 20), nen(`void main(){ vec3 n = normalize(p); float a = atan(n.z, n.x);
       float may = sin(a*7. + n.y*9. + gio*.6) * sin(a*13. - n.y*5. - gio*.4);
@@ -10133,7 +10185,7 @@ GAME.DULIEU_MIEU = {"co":[0.9038661847313971,0.7592476204410309,1],"manh":[{"p":
       gl_FragColor = vec4(c, mo); }`));
     dat = matNuoc();
     mieu = GAME.dungDen();
-    goc = r; chan = nv.position.clone();
+    goc = r; chan = nv.position.clone(); if (o) chan.set(o.x, 0, o.z);
     // đền luôn ở sau lưng lúc thi triển, mặt đền quay về phía nhân vật
     mieu.position.set(chan.x - Math.sin(r) * LD.xa, -16, chan.z - Math.cos(r) * LD.xa); // y đặt lại mỗi khung hình
     mieu.rotation.y = r;
@@ -10143,7 +10195,7 @@ GAME.DULIEU_MIEU = {"co":[0.9038661847313971,0.7592476204410309,1],"manh":[{"p":
     nhom.add(troi, dat, mieu);
     GAME.canh.add(nhom);
     t = 0; cho = 0; henChem = 0;
-    tatMo = GAME.tiengChieu?.("vMo");
+    if (!xa) { GAME.CHIEU_MANG?.gui("v", { x: chan.x, z: chan.z, r }); tatMo = GAME.tiengChieu?.("vMo"); }
     phu.hidden = false;
     GAME.LN.rungLen(1);
     GAME.baoChu(nv, "Bành trướng lãnh địa: Phục Ma Ngự Trù Tử!");
@@ -10151,6 +10203,7 @@ GAME.DULIEU_MIEU = {"co":[0.9038661847313971,0.7592476204410309,1],"manh":[{"p":
 
   function thu() {
     if (!nhom) return;
+    if (!xa) GAME.CHIEU_MANG?.gui("vThu");
     tatMo?.(); tatMo = null;
     GAME.canh.remove(nhom);
     nhom.remove(mieu); // giữ model đền lại cho lần sau
@@ -10160,21 +10213,27 @@ GAME.DULIEU_MIEU = {"co":[0.9038661847313971,0.7592476204410309,1],"manh":[{"p":
   }
 
   GAME.SK.lanhDia = () => {
-    if (nhom) { t = Math.max(t, LD.mo + LD.lau - KET); return; } // bấm V lần nữa: chạy đoạn kết rồi mới thu
+    if (nhom && !xa) { t = Math.max(t, LD.mo + LD.lau - KET); GAME.CHIEU_MANG?.gui("vKet"); return; } // bấm V lần nữa: chạy đoạn kết rồi mới thu
     const nv = GAME.LN.nguoi;
     if (nv && !GAME.cuaHangMo && !GAME.vongMo && !GAME.dungGame && !GAME.voLuong?.dongBang() && GAME.mauCua(nv) > 0) {
       if (!GAME.CL.duLon()) return GAME.baoChu(nv, "Cần trên 50% chú lực!");
       GAME.CL.truLon();
+      thu(); // đang hiện lãnh địa của máy kia thì nhường chỗ
       mo();
     }
   };
-  GAME.SK.dangLanhDia = () => !!nhom;
+  GAME.SK.dangLanhDia = () => !!nhom && !xa;
+  GAME.SK.lanhDiaXa = { // máy kia mở lãnh địa; mình đang mở thì giữ của mình
+    mo(nv, o) { if (nhom && !xa) return; thu(); mo(nv, o); },
+    ket() { if (nhom && xa) t = Math.max(t, LD.mo + LD.lau - KET); },
+    thu() { if (xa) thu(); }
+  };
 
   // chạy sau camera mỗi khung hình: cảnh mở màn nhìn từ trước mặt để thấy đền hiện sau lưng
   const rung = GAME.rungMay;
   const vt = new THREE.Vector3(), nhin = new THREE.Vector3(), huong = new THREE.Vector3();
   GAME.rungMay = (cam, dt) => {
-    if (nhom && t >= 0 && t < LD.quay) {
+    if (nhom && !xa && t >= 0 && t < LD.quay) {
       const k = Math.min(1, t / 0.2, (LD.quay - t) / 0.25), m = k * k * (3 - 2 * k);
       const sx = Math.sin(goc), sz = Math.cos(goc);
       vt.set(chan.x + sx * 9 + sz * 2, 2.6, chan.z + sz * 9 - sx * 2);
@@ -10194,9 +10253,9 @@ GAME.DULIEU_MIEU = {"co":[0.9038661847313971,0.7592476204410309,1],"manh":[{"p":
   GAME.capNhatBom = (dt, tatCa) => {
     nhip(dt, tatCa);
     if (!nhom) return;
-    const nv = GAME.LN.nguoi;
+    const nv = xa || GAME.LN.nguoi;
     t += dt;
-    if (!GAME.SK.coNgon() || GAME.mauCua(nv) <= 0 || t >= LD.mo + LD.lau) return thu();
+    if ((!xa && (!GAME.SK.coNgon() || GAME.mauCua(nv) <= 0)) || t >= LD.mo + LD.lau) return thu();
     const k = Math.min(1, t / LD.mo), con = LD.mo + LD.lau - t, tan = Math.min(1, con / KET);
     [troi, dat].forEach(o => { o.material.uniforms.gio.value = t; o.material.uniforms.mo.value = Math.min(1, k * 1.6) * tan; });
     mieu.position.y = -LD.ha - 16 * Math.pow(1 - Math.min(k, tan), 2); // đền trồi lên, lúc kết thì chìm xuống
@@ -10204,7 +10263,7 @@ GAME.DULIEU_MIEU = {"co":[0.9038661847313971,0.7592476204410309,1],"manh":[{"p":
     dem.hidden = t < LD.mo || con < KET;
     if (!dem.textContent) dem.textContent = "Phục Ma Ngự Trù Tử";
     // tâm chém: quanh địch, không có địch thì trước mặt
-    const dich = GAME.LN.tatCa.filter(q => GAME.LN.laDich(q) && GAME.mauCua(q) > 0), r = nv.rotation.y;
+    const dich = GAME.LN.tatCa.filter(q => (xa ? q !== xa : GAME.LN.laDich(q)) && GAME.mauCua(q) > 0), r = nv.rotation.y;
     const tam = (tan_) => {
       const q = dich.length && Math.random() < 0.6 ? dich[Math.floor(Math.random() * dich.length)].position : null;
       const c = q || { x: nv.position.x + Math.sin(r) * 10, z: nv.position.z + Math.cos(r) * 10 }, x = q ? tan_ * 0.4 : tan_;
@@ -10219,7 +10278,7 @@ GAME.DULIEU_MIEU = {"co":[0.9038661847313971,0.7592476204410309,1],"manh":[{"p":
     if (con >= KET) {
       chayChem(dt, k);
       if (t >= LD.mo && (henChem -= dt) <= 0) { // tiếng chém thưa, không theo từng vệt cho đỡ ồn
-        GAME.tiengChieu?.("cat");
+        if (!xa) GAME.tiengChieu?.("cat");
         henChem = 0.6 + Math.random() * 0.5;
       }
     } else {
@@ -10491,7 +10550,7 @@ GAME.DULIEU_MAHORAGA={"xuong":[{"n":"SK_CN_240_00","c":-1,"p":[0,0,0]},{"n":"roo
   let quayBanh = 0, coDich = false; // coDich: đã hiện hẳn, quái đánh được
   let g = null, than, X, bong, vong, t = 0, don = -1, kieu = 0, trung = false, buoc = 0, ra = -1, dangDi = 0, khung = 0, muot = true;
   const giai = (s, K) => new K(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
-  function dung() {
+  function dung() { // dựng một mô hình mới
     const D = GAME.DULIEU_MAHORAGA;
     const xs = D.xuong.map(x => { const b = new THREE.Bone(); b.name = x.n; return b; });
     D.xuong.forEach((x, i) => {
@@ -10513,10 +10572,40 @@ GAME.DULIEU_MAHORAGA={"xuong":[{"n":"SK_CN_240_00","c":-1,"p":[0,0,0]},{"n":"roo
     luoi.bind(new THREE.Skeleton(xs));
     luoi.frustumCulled = false;
     luoi.scale.setScalar(S.cao / 380);
-    X = {}; xs.forEach(b => { X[b.name] = b; });
-    vong = X[D.vong];
-    than = luoi;
+    const xuong = {}; xs.forEach(b => { xuong[b.name] = b; });
+    return { than: luoi, X: xuong, vong: xuong[D.vong] };
   }
+  GAME.MHR = {
+    co: () => !!g,
+    xuat: () => g && { p: g.position.toArray(), r: g.rotation.y, t, don, kieu, di: dangDi, buoc, gam: ra < 0 && t * 1.25 < 2.8 ? t * 1.25 : -1,
+      co: than.scale.x, y: than.position.y, z: than.position.z, b: bong.scale.x, bm: bong.material.opacity, w: vong ? vong.rotation.y : 0 },
+    taoXa() { // bản sao Mahoraga của máy kia: chỉ diễn theo số liệu nhận được
+      const m = dung(), nhom = new THREE.Group();
+      const nen = new THREE.Mesh(new THREE.CircleGeometry(3, 40), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false }));
+      nen.rotation.x = -Math.PI / 2; nen.position.y = 0.06;
+      nhom.add(nen, m.than);
+      let dau = true;
+      return { nhom,
+        ve(v, dt) {
+          const P = GAME.MHG.tinh(v), a = dau ? 1 : Math.min(1, dt * 20);
+          dau = false;
+          for (const ten in P.xoay) {
+            const b = m.X[ten];
+            if (!b) continue;
+            const r = b.rotation, q = P.xoay[ten];
+            r.set(r.x + (q[0] - r.x) * a, r.y + (q[1] - r.y) * a, r.z + (q[2] - r.z) * a);
+          }
+          nhom.rotation.y = v.r;
+          m.than.scale.setScalar(v.co); m.than.position.y = v.y; m.than.position.z = v.z;
+          if (m.vong) m.vong.rotation.y = v.w;
+          nen.scale.setScalar(v.b); nen.material.opacity = v.bm;
+          const D = v.don >= 0 ? GAME.MHG.DON[v.kieu] : null; // vệt kiếm, mình đang có Mahoraga thì thôi để hai vệt khỏi nối nhau
+          if (!g && D && v.don >= D.vet[0] && v.don <= D.vet[1]) GAME.MHG.ghiVet(m.X);
+        },
+        huy() { nen.geometry.dispose(); nen.material.dispose(); m.than.geometry.dispose(); m.than.material.dispose(); }
+      };
+    }
+  };
   function thu() { if (g && ra < 0) { ra = 1; coDich = false; } }
   function bo() { GAME.canh.remove(g); g = null; coDich = false; thanhMau.hidden = true; GAME.MHG.xoa(); }
   const thanhMau = document.createElement("div");
@@ -10535,7 +10624,7 @@ GAME.DULIEU_MAHORAGA={"xuong":[{"n":"SK_CN_240_00","c":-1,"p":[0,0,0]},{"n":"roo
     if (g) return thu();
     if (GAME.CL.n() < S.canNgon) return GAME.baoChu(nv, `Cần đủ ${S.canNgon} ngón mới triệu hồi được!`);
     if (MH.cho()) return GAME.baoChu(nv, `Mahoraga đã chết, còn ${MH.cho()} ngày mới hồi`);
-    if (!than) dung();
+    if (!than) ({ than, X, vong } = dung());
     g = new THREE.Group();
     g.userData = { deTu: true, mhr: true, do: { giap: [] }, mau: MH.mau(), mauToiDa: MH.mauToiDa() }; // cùng phe người chơi
     const r = nv.rotation.y;
@@ -10764,7 +10853,7 @@ void main(){
     ton();
     return true;
   };
-  GAME.voHaHan = { dangBat: () => bat };
+  GAME.voHaHan = { dangBat: () => bat, taoVo: dungVo };
   const gay = GAME.gaySatThuong; // chặn ngay chỗ trừ máu: bom, chiêu, lửa cháy đều không vào
   GAME.gaySatThuong = (nv, so, chiMang) => {
     if (bat && nv === nguoi()) return ton();
@@ -11868,7 +11957,8 @@ GAME.TIENG_KG = {
 // Ghép trận: tìm ngẫu nhiên hoặc mời bạn bằng mã phòng. Chỉ lo phòng, không đụng tới trận đánh
 (function () {
   const goc = () => firebase.database();
-  let uid, ma, dangCho, nghe, hen;
+  let uid, ma, dangCho, nghe, hen, noi;
+  const thoiNoi = () => { if (noi) noi.off(); noi = null; };
   const taoMa = () => Math.random().toString(36).slice(2, 7).toUpperCase();
   async function san() {
     await GAME.TK.khoiDong(() => {});
@@ -11880,6 +11970,7 @@ GAME.TIENG_KG = {
   async function huy() {
     clearTimeout(hen);
     if (nghe) nghe.off();
+    thoiNoi();
     if (dangCho) await goc().ref("cho").transaction(c => c && c.uid === uid ? null : c);
     if (ma) await goc().ref("phong/" + ma).remove();
     nghe = ma = dangCho = null;
@@ -11887,27 +11978,32 @@ GAME.TIENG_KG = {
   async function taoPhong(che, vao) {
     ma = taoMa();
     const p = goc().ref("phong/" + ma);
-    await p.set({ chu: uid, che });
-    p.onDisconnect().remove();
+    const lap = async () => { await p.onDisconnect().remove(); await p.set({ chu: uid, che }); };
+    await lap();
+    // máy rớt mạng hoặc chuyển app thì server xoá phòng: nối lại được thì dựng lại đúng mã đó
+    let daRot = false;
+    noi = goc().ref(".info/connected");
+    noi.on("value", s => { if (!s.val()) daRot = true; else if (daRot) { daRot = false; lap().catch(() => {}); } });
     nghe = p.child("khach");
-    nghe.on("value", s => { if (s.val()) { clearTimeout(hen); nghe.off(); dangCho = null; vao(ma, uid, s.val(), che); } });
+    nghe.on("value", s => { if (s.val()) { clearTimeout(hen); nghe.off(); thoiNoi(); dangCho = null; vao(ma, uid, s.val(), che); } });
     return ma;
   }
   async function vaoPhong(maNhap, vao) {
     const p = goc().ref("phong/" + maNhap), chu = (await p.child("chu").once("value")).val();
-    if (!chu || chu === uid) return false;
+    if (!chu) return "Không thấy phòng " + maNhap + ". Kiểm tra lại mã, và máy tạo phòng phải đang mở game";
+    if (chu === uid) return "Hai máy đang dùng chung một tài khoản. Máy này đăng nhập tài khoản khác rồi vào lại";
     const che = (await p.child("che").once("value")).val();
     const kq = await p.child("khach").transaction(k => k ? undefined : uid);
-    if (!kq.committed) return false;
+    if (!kq.committed) return "Phòng đã đủ 2 người";
     ma = maNhap;
     p.child("nguoi/" + uid).onDisconnect().remove();
     vao(ma, uid, chu, che);
-    return true;
+    return "";
   }
   GAME.GHEP = {
     huy,
     async moi(che, vao) { await san(); await huy(); return taoPhong(che, vao); },
-    async nhan(maNhap, vao) { await san(); await huy(); if (!await vaoPhong(maNhap, vao)) throw { message: "Phòng không có hoặc đã đủ người" }; },
+    async nhan(maNhap, vao) { await san(); await huy(); const loi = await vaoPhong(maNhap, vao); if (loi) throw { message: loi }; },
     async tim(vao, khongCo) {
       await san(); await huy();
       const m = await taoPhong("solo", vao);
@@ -11919,12 +12015,169 @@ GAME.TIENG_KG = {
       });
       if (doi) {
         await huy();
-        if (!await vaoPhong(doi.ma, vao)) return GAME.GHEP.tim(vao, khongCo);
+        if (await vaoPhong(doi.ma, vao)) return GAME.GHEP.tim(vao, khongCo);
       } else {
         dangCho = true;
         goc().ref("cho").onDisconnect().remove();
         hen = setTimeout(async () => { await huy(); khongCo(); }, 30000);
       }
+    }
+  };
+})();
+
+</script>
+<script>
+// Gửi hiệu ứng chiêu sang máy kia và vẽ lại ở đó. Chỉ là hình và tiếng, sát thương đã gửi riêng (tran.js)
+// Hai đường: "chieu/" là thứ đang hiện (quả cầu, lưỡi chém, tên, bom, Mahoraga...), "suKien/" là việc xảy ra một lần (nổ, lãnh địa, tiếng)
+(function () {
+  const ban = new Map(); // mã → bản sao đang hiện
+  const amXa = new Map(); // mã tiếng của máy kia → hàm tắt
+  let goi, goiSK, nguoiXa, cho = 0, vuaGui = false, soAm = 0;
+  const so = v => Math.round(v * 100) / 100;
+  const viTri = new THREE.Vector3(), xoay = new THREE.Quaternion(), co = new THREE.Vector3();
+  const gui = (k, d) => { if (goiSK) goiSK.push({ k, ...d }); };
+  const diem = p => ({ x: so(p.x), y: so(p.y), z: so(p.z) });
+
+  // bọc các hàm phát tiếng, hiệu ứng: ở máy mình chạy như cũ rồi báo sang máy kia; máy kia gọi bản gốc nên không dội lại
+  const tieng = GAME.tiengChieu, noCau = GAME.tiengNoCau, vo = GAME.tiengVo, noBom = GAME.noTung, chemTrung = GAME.SK.chemTrung, song = GAME.MHG.song;
+  GAME.tiengChieu = (ten, tre = 0) => {
+    const tat = tieng(ten, tre);
+    if (!goiSK) return tat;
+    const id = ++soAm;
+    gui("am", { ten, tre, id });
+    return () => { tat(); gui("amTat", { id }); };
+  };
+  GAME.tiengNoCau = (toc, to) => { noCau(toc, to); gui("noCau", { toc, to }); };
+  GAME.tiengVo = () => { vo(); gui("vo"); };
+  GAME.noTung = (canh, p, r) => { noBom(canh, p, r); gui("bom", { p: diem(p), r }); };
+  GAME.SK.chemTrung = (p, n) => { chemTrung(p, n); gui("chem", { p: diem(p), n: diem(n) }); };
+  GAME.MHG.song = (x, z, r) => { song(x, z, r); gui("song", { x: so(x), z: so(z), r }); };
+
+  const XU_LY = {
+    am: v => { amXa.set(v.id, tieng(v.ten, v.tre)); },
+    amTat: v => { amXa.get(v.id)?.(); amXa.delete(v.id); },
+    noCau: v => noCau(v.toc, v.to),
+    vo: () => vo(),
+    bom: v => noBom(GAME.canh, new THREE.Vector3(v.p.x, v.p.y, v.p.z), v.r),
+    chem: v => chemTrung(v.p, v.n),
+    song: v => song(v.x, v.z, v.r),
+    taoPhong: v => GAME.TAOFX?.phong(v.p, v.n),
+    taoNo: v => GAME.hinhNoTao(new THREE.Vector3(v.p.x, v.p.y, v.p.z)),
+    kg: v => GAME.KG.catXa(v.a),
+    v: v => GAME.SK.lanhDiaXa.mo(nguoiXa(), v),
+    vKet: () => GAME.SK.lanhDiaXa.ket(),
+    vThu: () => GAME.SK.lanhDiaXa.thu(),
+    xu: () => GAME.voLuong.xaMo(nguoiXa()),
+    xuKet: () => GAME.voLuong.xaKet(),
+    xuThu: () => GAME.voLuong.xaThu()
+  };
+
+  const theGioi = (o, l) => {
+    o.getWorldPosition(viTri); o.getWorldQuaternion(xoay); o.getWorldScale(co);
+    return { l, p: viTri.toArray().map(so), q: xoay.toArray().map(so), s: so(co.x) };
+  };
+  function chup() {
+    const ds = {};
+    (GAME.LN?.ds || []).forEach(h => {
+      if (!h.cau?.parent || !h.cau.visible) return;
+      const u = h.cau.userData.u;
+      h.cau.getWorldPosition(viTri);
+      ds[h.cau.id] = { l: "cau", p: viTri.toArray().map(so), k: u.uKieu.value, co: so(u.uCo.value), uP: so(u.uP.value), d: so(u.uDuc.value), s: so(h.cau.getWorldScale(co).x) };
+    });
+    GAME.canh.children.forEach(o => {
+      if (o.userData.chieu && !o.userData.banSao) ds[o.id] = theGioi(o, o.userData.chieu);
+    });
+    const ten = GAME.SK.gongTao?.(); // tên lửa đang tụ
+    if (ten) ds.gongTao = theGioi(ten, "tao");
+    const kg = GAME.KG.dangGong(); // Trảm Không Gian đang tụ
+    if (kg) ds.kg = { l: "kg", p: kg.p.toArray().map(so), k: so(kg.k), s: 1 };
+    if (GAME.voHaHan?.dangBat()) { const p = GAME.LN.nguoi.position; ds.vo = { l: "vo", p: [so(p.x), so(p.y + 0.9), so(p.z)], s: 1 }; }
+    const m = GAME.MHR.xuat();
+    if (m) ds.mhr = { l: "mhr", s: 1, ...Object.fromEntries(Object.entries(m).map(([k, v]) => [k, Array.isArray(v) ? v.map(so) : so(v)])) };
+    return ds;
+  }
+  function dung(v) {
+    let o, m;
+    if (v.l === "cau") o = GAME.taoHinhCau(v.k, v.co);
+    else if (v.l === "giai") o = GAME.hinhGiai();
+    else if (v.l === "tao") o = GAME.hinhTao();
+    else if (v.l === "bom") o = GAME.hinhBom();
+    else if (v.l === "kg") o = GAME.KG.saoXa();
+    else if (v.l === "vo") o = GAME.voHaHan.taoVo();
+    else if (v.l === "mhr") { m = GAME.MHR.taoXa(); o = m.nhom; }
+    else return null;
+    o.userData.banSao = true;
+    o.position.fromArray(v.p);
+    GAME.canh.add(o);
+    return { o, m, v, l: v.l, dich: new THREE.Vector3().fromArray(v.p), toc: new THREE.Vector3(), luc: performance.now() };
+  }
+  function xoa(x) {
+    GAME.canh.remove(x.o);
+    if (x.l === "cau") { x.o.userData.huy(); x.o.geometry.dispose(); x.o.material.dispose(); }
+    else if (x.l === "mhr") x.m.huy();
+    else if (x.l === "tao" || x.l === "bom" || x.l === "vo") x.o.traverse(c => { c.material?.dispose(); if (c.isMesh) c.geometry.dispose(); });
+    else if (x.l === "kg") x.o.children.forEach(c => c.material.dispose());
+    // lưỡi Giải dùng chung hình với máy mình nên không huỷ
+  }
+  function nhan(ds) {
+    ban.forEach((x, id) => { if (!ds[id]) { xoa(x); ban.delete(id); } });
+    const gio = performance.now();
+    Object.entries(ds).forEach(([id, v]) => {
+      let x = ban.get(id);
+      if (!x) { if (!(x = dung(v))) return; ban.set(id, x); }
+      else { // đoán vận tốc để đạn bay mượt giữa hai lần nhận
+        const moi = new THREE.Vector3().fromArray(v.p);
+        x.toc.copy(moi).sub(x.dich).divideScalar(Math.max(0.03, (gio - x.luc) / 1000));
+        x.dich.copy(moi); x.luc = gio; x.v = v;
+        x.o.position.copy(moi);
+      }
+      if (v.q) x.o.quaternion.fromArray(v.q);
+      if (v.l === "cau") { const u = x.o.userData.u; u.uCo.value = v.co; u.uP.value = v.uP; u.uDuc.value = v.d; }
+      x.o.scale.setScalar(v.s);
+    });
+  }
+  function dien(x, dt) { // phần tự chuyển động của từng bản sao
+    if (x.l === "cau") { x.o.userData.u.uT.value += dt; x.o.userData.ve(); }
+    else if (x.l === "vo") x.o.material.uniforms.uT.value += dt;
+    else if (x.l === "mhr") x.m.ve(x.v, dt);
+    else if (x.l === "tao") {
+      GAME.dienTao(x.o);
+      const toc = x.toc.length();
+      if (toc > 10) GAME.TAOFX?.duoi(x.o.position, x.toc.clone().divideScalar(toc), toc * dt); // đuôi lửa khi đang bay
+    } else if (x.l === "kg") x.o.children.forEach(c => {
+      if ((c.userData.con = (c.userData.con || 0) - dt) <= 0) {
+        const g = Math.random() * 6.283, xa = Math.random() * (0.3 + 0.7 * x.v.k);
+        c.userData.con = 0.07 + Math.random() * 0.2;
+        c.position.set(Math.cos(g) * xa, (Math.random() - 0.5) * 1.4 * xa, Math.sin(g) * xa);
+        c.scale.setScalar(0.1 + Math.random() * 0.45 * (0.6 + 0.6 * x.v.k));
+      }
+    });
+  }
+  GAME.CHIEU_MANG = {
+    gui,
+    batDau(phong, ta, ban_, layNguoi) {
+      nguoiXa = layNguoi;
+      goi = phong.child("chieu/" + ta);
+      goi.onDisconnect().remove();
+      goiSK = phong.child("suKien/" + ta);
+      phong.child("chieu/" + ban_).on("value", s => nhan(s.val() || {}));
+      phong.child("suKien/" + ban_).on("child_added", s => {
+        const v = s.val();
+        s.ref.remove();
+        XU_LY[v.k]?.(v);
+      });
+    },
+    buoc(dt) {
+      ban.forEach(x => {
+        if (x.l !== "mhr" && performance.now() - x.luc < 200) x.o.position.addScaledVector(x.toc, dt);
+        dien(x, dt);
+      });
+      if (!GAME.MHR.co()) { GAME.MHG.veSong(dt); GAME.MHG.veVet(dt); } // có Mahoraga của mình thì trieuhoi.js đã vẽ
+      if (!goi || (cho -= dt) > 0) return;
+      cho = 0.06;
+      const ds = chup(), coGi = Object.keys(ds).length > 0;
+      if (coGi || vuaGui) goi.set(ds);
+      vuaGui = coGi;
     }
   };
 })();
@@ -11991,6 +12244,7 @@ GAME.TIENG_KG = {
     max: nv.userData.mauToiDa, don: nv.userData.don ?? -1, vk: nv.userData.vuKhi?.ma || "", lon: nv.userData.lon?.t ?? -1, chuoi: nv.userData.chuoi || 0 });
   function buoc(dt) {
     const c = o.chinh, k = Math.min(1, dt * 12);
+    GAME.CHIEU_MANG.buoc(dt);
     if (dich) theo(nguoi, dich, k, dt);
     if (!chuPhong) conQuai.forEach(q => q.userData.dich && theo(q, q.userData.dich, k, dt));
     if ((gui -= dt) > 0 || xong) return;
@@ -12036,6 +12290,7 @@ GAME.TIENG_KG = {
       nguoi = GAME.taoNhanVat({ ...GAME.NHAN_VAT.find(n => n.nguoiChoi), ten: solo ? "Đối thủ" : "Đồng đội", mau: solo ? 0x2f8cff : 0x45c46a, nguoiChoi: false });
       Object.assign(nguoi.userData, { laBan: true, dongDoi: !solo, mauToiDa: o.chinh.userData.mauToiDa });
       them(nguoi, 1);
+      GAME.CHIEU_MANG.batDau(ban, ta, tenBan, () => nguoi);
       o.chinh.position.set(chuPhong ? -6 : 6, o.chinh.position.y, 0);
       ban.child("don/" + ta).on("child_added", s => { if (!xong) satGoc(o.chinh, s.val()); });
       if (!solo && chuPhong) ban.child("quaiDon").on("child_added", s => {
