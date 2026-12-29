@@ -308,7 +308,7 @@ body.moBang #tien,body.moBang #bangMan,body.moBang #lopMau,body.moBang #nutCaiDa
 #kyNang[hidden] { display: none; }
 /* 5 ô xếp đúng vị trí trên bàn phím: F G ở hàng trên, C V B ở hàng dưới lệch nửa phím */
 #oKyNang, #oSukuna, #oDio, #oCrimson, #oSaringan { --o: 52px; --b: 58px; position: fixed; right: 16px; bottom: 64px; z-index: 3; width: calc(var(--b) * 2 + var(--o)); height: calc(var(--b) + var(--o)); font-family: Arial, sans-serif; pointer-events: none; }
-#oKyNang[hidden], #oSukuna[hidden], #oDio[hidden], #oCrimson[hidden], #oSaringan[hidden] { display: none; }
+#oKyNang[hidden], #oSukuna[hidden], #oDio[hidden], #oCrimson[hidden], #oSaringan[hidden][hidden] { display: none; }
 .oKN { position: absolute; box-sizing: border-box; width: var(--o); height: var(--o); display: flex; flex-direction: column; align-items: center; justify-content: center; border: 2px solid var(--mau); border-radius: 10px; background: rgba(30, 18, 40, 0.85); color: #fff; font-size: 11px; font-weight: bold; }
 .oKN:nth-child(1) { top: 0; left: calc(var(--b) * 0.5); }
 .oKN:nth-child(2) { top: 0; left: calc(var(--b) * 1.5); }
@@ -15757,7 +15757,7 @@ GAME.taoBuuDien = function (scene) {
       ["B: Susanoo", "Cần trên 50% mana tối đa, tốn 80% mana đang có", "2000 giáp không tự hồi. Tự hết sau 8s, tắt sớm khi vỡ giáp hoặc tự tắt; giáp còn dư giữ thêm 5s", "Chém 500 / 700 / đập 1200. Hồi 28s sau khi tắt"],
       ["Cung Susanoo (giữ chuột)", "Tên 1200–3500, nổ 800–2500, cộng 5% máu và giáp đang còn của địch", "Tốn 10000 mana mỗi phát"],
       ["Kirin (C khi đang Susanoo)", "Mỗi lần bật Susanoo gọi được 1 lần", "Sau 10s sét đánh 1–3 tia mỗi giây trong 8s, mỗi tia 2500"]
-    ]]
+    ]],
   ];
   const MA = ["lucnhan", "ngontaysukuna", "muitenbo", "kingcrimson", "saringan"];
   const LUP = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M15 15l6 6"/></svg>`;
@@ -17135,7 +17135,7 @@ GAME.TIENG_SASUKE.ssGong = "SUQzBAAAAAACLlRYWFgAAAASAAADbWFqb3JfYnJhbmQAaXNvbQBU
   const thay = (dich, moi) => dich.splice(0, dich.length, ...moi);
   try {
     const da = JSON.parse(sessionStorage.getItem(KHOA),
-      (k, v) => v === "gayphep" || v?.ma === "gayphep" ? null : v); // bỏ gậy phép trong bản lưu cũ
+      (k, v) => ["gayphep", "bangtran"].includes(v?.ma ?? v) ? null : v); // bỏ gậy phép, băng trán trong bản lưu cũ
     if (da?.duoiDat) da.duoiDat = da.duoiDat.filter(Boolean);
     if (da) {
       thay(kho.o, da.kho.o.slice(0, 18));
