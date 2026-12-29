@@ -9443,7 +9443,7 @@ GAME.vuaCao = (ke, muc) => {
   const TS = { mau: 8500, mana: 20000, hoi: 1000, giapToiDa: 1000, giapSusano: 2000, giapDu: 5 };
   let mana = TS.mana, giap = 0, giapS = 0, conS = 0; // conS: giây giáp Susanoo còn tồn tại
   const nguoi = () => GAME.LN?.nguoi;
-  const thanh = document.body.appendChild(Object.assign(document.createElement("div"), { id: "thanhSasuke", hidden: true, innerHTML: "<span></span><div><i></i></div>" }));
+  const thanh = document.body.appendChild(Object.assign(document.createElement("div"), { id: "thanhSasuke", hidden: true, innerHTML: "<div><i></i></div>" }));
   GAME.SARINGAN.CHI_SO = {
     mauToiDa: TS.mau,
     du: x => mana >= x,
@@ -9454,6 +9454,12 @@ GAME.vuaCao = (ke, muc) => {
     batSusano() { giapS = TS.giapSusano; conS = Infinity; },
     tatSusano() { conS = giapS > 0 ? TS.giapDu : 0; },
     vo: () => giapS <= 0,
+  };
+  // cộng giáp nội tại và giáp Susanoo vào thanh giáp chung trên thanh máu
+  const diemCu = GAME.diemGiap;
+  GAME.diemGiap = () => {
+    const [con, toiDa] = diemCu();
+    return [con + giap + giapS, toiDa + (giap ? TS.giapToiDa : 0) + (giapS ? TS.giapSusano : 0)];
   };
   const satCu = GAME.gaySatThuong;
   GAME.gaySatThuong = (nv, so, chiMang) => {
@@ -9472,8 +9478,6 @@ GAME.vuaCao = (ke, muc) => {
     if ((conS -= dt) <= 0) { conS = 0; giapS = 0; }
     if (GAME.mauCua(nguoi()) <= 0 || !GAME.SARINGAN.coTen()) { giap = 0; giapS = 0; }
     thanh.hidden = !GAME.SARINGAN.coTen() || !!GAME.dungGame;
-    const chu = `${Math.floor(mana)}/${TS.mana} mana` + (giap + giapS ? ` · giáp ${giap + giapS}` : "");
-    if (thanh.firstChild.textContent !== chu) thanh.firstChild.textContent = chu;
     thanh.querySelector("i").style.width = 100 * mana / TS.mana + "%";
   };
   (GAME.MOC = GAME.MOC || []).push(() => {
@@ -10512,7 +10516,7 @@ GAME.DULIEU_STAND_KC={"xuong":[{"goc":200,"cha":-1,"p":[0.0,0.0,0.0]},{"goc":201
       } else { con = 0; tatTieng?.(); tatTieng = null; }
       if (con <= 0) { con = 0; cho = TS.hoi; tatTieng?.(); tatTieng = null; }
     }
-    GAME.LUA_PHUN.capNhat(dt);
+    if (!(GAME.DIO?.conNgung?.() > 0)) GAME.LUA_PHUN.capNhat(dt); // Dio ngừng giờ: lửa đứng yên
     const b = el.querySelector("b"), so = cho > 0 ? String(Math.ceil(cho)) : "";
     if (b.textContent !== so) { b.textContent = so; el.classList.toggle("cho", !!so); }
     el.classList.toggle("bat", niem > 0 || con > 0);
@@ -10611,6 +10615,7 @@ GAME.DULIEU_STAND_KC={"xuong":[{"goc":200,"cha":-1,"p":[0.0,0.0,0.0]},{"goc":201
   const nhip = GAME.capNhatBom;
   GAME.capNhatBom = (dt, tatCa) => {
     nhip(dt, tatCa);
+    if (GAME.DIO?.conNgung?.() > 0) return; // Dio ngừng giờ: vệt chém đứng yên
     for (let i = vet.length - 1; i >= 0; i--) {
       const v = vet[i];
       v.t -= dt;
@@ -10729,7 +10734,8 @@ GAME.DULIEU_STAND_KC={"xuong":[{"goc":200,"cha":-1,"p":[0.0,0.0,0.0]},{"goc":201
       if (t < 4.7) { // mắt loé đỏ
         const mat = V(g.x - a.hx * 0.7, g.y + 1.4, g.z - a.hz * 0.7);
         for (let j = 0; j < 3; j++) GAME.SET?.(mat, mat.clone().add(V((Math.random() - 0.5) * 1.6 * a.hz, (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * -1.6 * a.hx)), 0.1, 0.08);
-      } else { // lửa đen bùng trên người địch
+      } else if (a === bi) GAME.vienChay("den"); // mình bị trúng: chỉ hiện viền
+      else { // lửa đen bùng trên người địch
         if (!a.luaDen) a.luaDen = GAME.LUA_DEN.tao();
         a.luaDen.position.copy(that);
         GAME.LUA_DEN.ve(a.luaDen, dt);
@@ -10831,14 +10837,16 @@ GAME.DULIEU_STAND_KC={"xuong":[{"goc":200,"cha":-1,"p":[0.0,0.0,0.0]},{"goc":201
   GAME.capNhatBom = (dt, tatCa) => {
     nhip(dt, tatCa);
     cho = Math.max(0, cho - dt);
+    const ngung = GAME.DIO?.conNgung?.() > 0; // Dio đang ngừng giờ: phân thân đứng yên, không tính giờ
     const bong = ds[0]?.bong;
-    if (bong) {
+    if (bong && !ngung) {
       bong.t += dt; bong.song += dt;
       if (bong.song >= bong.lau + Math.min(TS.them, bong.tre || 0)) { xoa(bong); ds = []; }
       else if (bong.tim) timDich(bong, dt);
       else dien(bong, dt);
     }
-    if (bi) {
+    if (bi && ngung) bi.ban.visible = false; // vẫn giấu người thật, chỉ thấy phân thân đứng im
+    else if (bi) {
       bi.t += dt;
       if (bi.t >= TS.lau + TS.them || GAME.mauCua(bi.toi) <= 0) hetBi();
       else { bi.ban.visible = false; GAME.xemMang ? GAME.xemMang(() => dien(bi, dt)) : dien(bi, dt); }
@@ -10989,6 +10997,7 @@ GAME.DULIEU_STAND_KC={"xuong":[{"goc":200,"cha":-1,"p":[0.0,0.0,0.0]},{"goc":201
   const nhip = GAME.capNhatBom;
   GAME.capNhatBom = (dt, tatCa) => {
     nhip(dt, tatCa);
+    if (GAME.DIO?.conNgung?.() > 0) return; // Dio ngừng giờ: sét đứng yên
     caus.forEach(q => q.nhip(dt));
     for (let i = tens.length - 1; i >= 0; i--) if (!tens[i].nhip(dt)) { tens[i].bo(); tens.splice(i, 1); }
     for (let i = manh.length - 1; i >= 0; i--) {
@@ -11233,14 +11242,14 @@ GAME.ANH_DOI_MAT = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAf4AAABoCAYAAA
 
 </script>
 <script>
-// Chiêu V "Đôi mắt": bật/tắt bằng V. Chuột trái: Rinnegan (Thiên thủ lực: ép góc nhìn thứ nhất, đổi chỗ với bất kỳ sinh vật nào đang nhìn thấy, cả đồng minh, ưu tiên con gần tâm màn hình nhất).
+// Chiêu V "Đôi mắt": bật/tắt bằng V, tự tắt sau 2 giây. Chuột trái: Rinnegan (Thiên thủ lực: ép góc nhìn thứ nhất, đổi chỗ với bất kỳ sinh vật nào đang nhìn thấy, cả đồng minh, ưu tiên con gần tâm màn hình nhất).
 // Chuột phải: Mangekyō (Amaterasu: ép góc nhìn thứ nhất, phóng gần, đứng yên 0,5s, tầm nhìn bị thu hẹp, ai còn trong đó thì cháy lửa đen)
 (function () {
-  const TS = { fov: 25, lay: 0.2, giuNhin: 0.6, niem: 0.35, ton: 1000, luot: 2, hoiLuot: 5, vong: 0.3, chay: 8, nhip: 0.5, sat: 200, xaChay: 300 };
+  const TS = { mo: 2, fov: 25, lay: 0.2, giuNhin: 0.6, niem: 0.35, ton: 1000, luot: 2, hoiLuot: 5, vong: 0.3, chay: 8, nhip: 0.5, sat: 200, xaChay: 300 };
   // lay: giây nhìn mục tiêu trước khi đổi chỗ; fov: ống kính khi niệm (càng nhỏ càng gần, cài đặt thấp nhất là 52); giuNhin: giữ góc nhìn thêm sau khi đốt
   // vong: bán kính tầm nhìn (tỉ lệ cạnh ngắn màn hình); chay: số giây cháy; sat: sát thương mỗi nhịp
   const O = GAME.SARINGAN.O[3], el = document.querySelectorAll("#oSaringan .oKN")[3];
-  let bat = false, niem = null, nhin = null; // nhin: góc nhìn đang bị ép { n, d: góc cũ, con }
+  let bat = false, conMo = 0, niem = null, nhin = null; // nhin: góc nhìn đang bị ép { n, d: góc cũ, con }
   let luot = TS.luot, hoiL = 0; // số lượt V còn, thời gian đã hồi
   const dung1 = () => {
     if (luot <= 0) { GAME.baoChu(nguoi(), "Đang hồi"); return false; }
@@ -11397,7 +11406,7 @@ GAME.ANH_DOI_MAT = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAf4AAABoCAYAAA
   function thoiNiem() { niem = null; thuHep.hidden = true; }
   function tat() { bat = false; doi = null; thoiNiem(); traNhin(); }
 
-  Object.assign(O, { ten: "Đôi mắt", mau: "#a98bdd", dung() { if (!niem && !doi && duoc()) bat = !bat; } });
+  Object.assign(O, { ten: "Đôi mắt", mau: "#a98bdd", dung() { if (!niem && !doi && duoc()) { bat = !bat; conMo = TS.mo; } } });
   el.classList.remove("trong");
   el.style.setProperty("--mau", O.mau);
   el.querySelector("span").textContent = O.ten;
@@ -11421,7 +11430,8 @@ GAME.ANH_DOI_MAT = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAf4AAABoCAYAAA
     if (chu.textContent !== so) chu.textContent = so;
     el.classList.toggle("cho", !luot);
     if (!nguoi()) return;
-    if (bat && !duoc()) tat();
+    if ((bat || niem || doi) && !duoc()) tat();
+    if (bat && (conMo -= dt) <= 0) bat = false; // hết giờ: nhắm mắt, chiêu đang tung vẫn chạy nốt
     mat.hidden = !bat;
     el.classList.toggle("bat", bat);
     if (doi && (doi.t += dt) >= TS.lay) {
@@ -11462,6 +11472,7 @@ GAME.ANH_DOI_MAT = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAf4AAABoCAYAAA
       cap(v) { nhan(v.sk); lua = v.lua || []; don(new Set(lua.map(c => c.id))); },
       nhip(dt) {
         lua.forEach(c => {
+          if (c.minh) return GAME.vienChay("den"); // mình đang cháy: chỉ hiện viền
           let g = dam.get(c.id);
           if (!g) dam.set(c.id, g = GAME.LUA_DEN.tao());
           g.position.copy(c.minh ? nguoi().position : c);
@@ -11778,8 +11789,8 @@ window.GAME = window.GAME || {};
 (function () {
   const { dien, theCung } = GAME.SUSANO_ANIM;
   const TS = { lau: GAME.SUSANO_ANIM.lau, trung: GAME.SUSANO_ANIM.trung,
-    cung: { giu: 0.22, gong: 1.2, ton: 10000, theoMau: 0.05, xa: 45, toc: 90, day: 20, sat: [1200, 3500], no: [800, 2500], ban: [3, 6] }, // [bắn non, gồng đầy]
-    ngang: { sat: 500, tam: 11, goc: 1.75 }, doc: { sat: 700, tam: 13, goc: 0.5 }, dap: { sat: 1200, xa: 6, ban: 5.5 } };
+    cung: { giu: 0.22, gong: 1.2, ton: 10000, theoMau: 0.065, xa: 90, toc: 90, day: 20, sat: [1560, 4550], no: [1040, 3250], ban: [6, 12] }, // [bắn non, gồng đầy]
+    ngang: { sat: 650, tam: 22, goc: 1.75 }, doc: { sat: 910, tam: 26, goc: 0.5 }, dap: { sat: 1560, xa: 11, ban: 12 } };
   const THU_TU = ["ngang", "doc", "dap"];
   let don = null, so = 0, giu = null; // giu: số giây đang giữ chuột
   let cam = null; // mũi tên đang gồng
@@ -11890,7 +11901,7 @@ window.GAME = window.GAME || {};
     cam = null;
     GAME.LN.rungLen?.(0.6 + k);
   }
-  const them = q => Math.round(C.theoMau * (GAME.mauCua(q) + (q.userData.giap || 0))); // 5% máu + giáp đang còn
+  const them = q => Math.round(C.theoMau * (GAME.mauCua(q) + (q.userData.giap || 0))); // 6,5% máu + giáp đang còn
   const cachTen = (p, q) => Math.hypot(p.x - q.position.x, p.y - q.position.y - 1, p.z - q.position.z);
   const dich = () => GAME.LN.tatCa.filter(q => GAME.LN.laDich(q) && GAME.mauCua(q) > 0);
   function dayXa(q, h) { // tên Susanoo đẩy địch lùi C.day theo hướng bay
@@ -11911,6 +11922,7 @@ window.GAME = window.GAME || {};
   function bay(dt) {
     for (let i = ten.length - 1; i >= 0; i--) {
       const a = ten[i];
+      if (a.hinh && GAME.DIO?.conNgung?.() > 0) continue; // tên của đối thủ đứng giữa trời khi mình ngừng giờ
       let buoc = C.toc * dt, het = false;
       while (buoc > 0 && !het) { // chia bước nhỏ để không sót địch
         const b = Math.min(0.5, buoc);
@@ -11959,7 +11971,7 @@ window.GAME = window.GAME || {};
     bay(dt);
     for (let i = song.length - 1; i >= 0; i--) {
       const w = song[i];
-      w.v.scale.setScalar(1 + (w.t += dt) * 14);
+      w.v.scale.setScalar(1 + (w.t += dt) * 28);
       w.v.material.opacity = 1 - w.t / 0.4;
       if (w.t >= 0.4) { GAME.canh.remove(w.v); w.v.geometry.dispose(); w.v.material.dispose(); song.splice(i, 1); }
     }
@@ -13665,6 +13677,31 @@ GAME.tiengCat = function () { // tiếng xẹt rồi nổ trầm, tổng hợp b
 
 </script>
 <script>
+// Viền màn hình báo mình đang cháy: cam = Thiêu đốt (Sukuna), đen tím = Amaterasu (Sasuke).
+// Gọi GAME.vienChay("cam" | "den") ở mỗi khung hình còn cháy, ngừng gọi thì viền tự tắt
+(function () {
+  const MAU = { cam: "rgba(255,120,10,.85)", den: "rgba(40,0,70,.95)" };
+  const han = {};
+  let el = null;
+  function ve() {
+    const gio = performance.now(), ds = Object.keys(han).filter(k => han[k] > gio);
+    el.hidden = !ds.length;
+    el.style.boxShadow = ds.map((k, i) => `inset 0 0 ${90 - i * 45}px ${30 - i * 16}px ${MAU[k]}`).reverse().join(",");
+    if (ds.length) setTimeout(ve, 100); else el = (el.remove(), null);
+  }
+  GAME.vienChay = loai => {
+    const moi = !el;
+    han[loai] = performance.now() + 250;
+    if (moi) {
+      el = document.body.appendChild(document.createElement("div"));
+      el.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:5";
+      ve();
+    }
+  };
+})();
+
+</script>
+<script>
 // Trạng thái bị cháy (do Táo): cháy 5 giây, mỗi giây mất 3% máu hiện có. Chạm lửa lần nữa thì tính lại 5 giây
 (function () {
   const DOT = { giay: 5, nhip: 1, tiLe: 0.03 };
@@ -13754,7 +13791,10 @@ GAME.tiengCat = function () { // tiếng xẹt rồi nổ trầm, tổng hợp b
   const nhip = GAME.capNhatBom;
   GAME.capNhatBom = (dt, tatCa) => {
     nhip(dt, tatCa);
-    GAME.DANG_CHAY.forEach((_, q) => { if (!hinh.has(q)) hinh.set(q, tao()); });
+    GAME.DANG_CHAY.forEach((_, q) => {
+      if (q === GAME.LN?.nguoi) return GAME.vienChay("cam"); // mình đang cháy: chỉ hiện viền
+      if (!hinh.has(q)) hinh.set(q, tao());
+    });
     hinh.forEach((a, q) => {
       const con = GAME.DANG_CHAY.has(q);
       a.tat = con ? 0.4 : a.tat - dt;
@@ -13764,6 +13804,10 @@ GAME.tiengCat = function () { // tiếng xẹt rồi nổ trầm, tổng hợp b
       chayTiep(a, dt, a.tat / 0.4);
     });
   };
+  // đấu 2 người: báo cho máy đối thủ biết họ đang bị Thiêu đốt
+  addEventListener("DOMContentLoaded", () => GAME.hinhMang("chayTD",
+    () => (GAME.DANG_CHAY.has(GAME.DOI_THU) ? 1 : null),
+    () => ({ cap() {}, nhip() { GAME.vienChay("cam"); }, huy() {} })));
 })();
 
 </script>
@@ -15754,8 +15798,8 @@ GAME.taoBuuDien = function (scene) {
       ["G: Ảo thuật", "Phân thân diễn combo 6s. Địch bỏ chạy thì phân thân quay đầu chạy ngược hướng", "Tốn 500 mana. Hồi 7s"],
       ["C: Chidori", "Chạy nhanh gấp đôi, chuột trái lao xuyên địch và tường", "2000 sát thương cộng 30% máu địch đã mất", "Tốn 5000 mana, đang bật tốn thêm 300 mỗi giây. Hồi 1s"],
       ["V: Đôi mắt", "Tích tối đa 2 lượt dùng chung cho hai mắt, mỗi lượt hồi 5s", "Chuột trái: Thiên thủ lực, 1000 mana", "Chuột phải: Amaterasu, 1000 mana, niệm 0,35s, tầm 300, 200 sát thương mỗi 0,5s trong 8s"],
-      ["B: Susanoo", "Cần trên 50% mana tối đa, tốn 80% mana đang có", "2000 giáp không tự hồi. Tự hết sau 8s, tắt sớm khi vỡ giáp hoặc tự tắt; giáp còn dư giữ thêm 5s", "Chém 500 / 700 / đập 1200. Hồi 28s sau khi tắt"],
-      ["Cung Susanoo (giữ chuột)", "Tên 1200–3500, nổ 800–2500, cộng 5% máu và giáp đang còn của địch", "Tốn 10000 mana mỗi phát"],
+      ["B: Susanoo", "Cần trên 50% mana tối đa, tốn 80% mana đang có", "2000 giáp không tự hồi. Tự hết sau 8s, tắt sớm khi vỡ giáp hoặc tự tắt; giáp còn dư giữ thêm 5s", "Chém 650 / 910 / đập 1560. Hồi 28s sau khi tắt"],
+      ["Cung Susanoo (giữ chuột)", "Tên 1560–4550, nổ 1040–3250, cộng 6,5% máu và giáp đang còn của địch", "Tốn 10000 mana mỗi phát"],
       ["Kirin (C khi đang Susanoo)", "Mỗi lần bật Susanoo gọi được 1 lần", "Sau 10s sét đánh 1–3 tia mỗi giây trong 8s, mỗi tia 2500"]
     ]],
   ];
@@ -16586,10 +16630,11 @@ GAME.TIENG_SASUKE.ssGong = "SUQzBAAAAAACLlRYWFgAAAASAAADbWFqb3JfYnJhbmQAaXNvbQBU
       nghe.push(kia);
     },
     buoc(dt) {
+      const troi = GAME.DIO?.conNgung?.() > 0 ? 0 : dt; // mình đang ngừng giờ: chiêu của đối thủ đứng yên
       GAME.xemMang(() => ban.forEach(x => {
-        if (performance.now() - x.luc < 200) x.o.position.addScaledVector(x.toc, dt);
-        x.o.userData.nhip?.(dt);
-        if (x.l === "cau") { x.o.userData.u.uT.value += dt; x.o.userData.ve(); }
+        if (performance.now() - x.luc < 200) x.o.position.addScaledVector(x.toc, troi);
+        x.o.userData.nhip?.(troi);
+        if (x.l === "cau") { x.o.userData.u.uT.value += troi; x.o.userData.ve(); }
       }));
       if (!goi || (cho -= dt) > 0) return;
       cho = 0.06;
